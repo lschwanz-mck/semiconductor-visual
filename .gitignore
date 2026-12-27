@@ -1,0 +1,5 @@
+node_modules/
+blender/mcp/.venv/
+blender/out/
+public/downloads/inside-a-chip.html
+__pycache__/
