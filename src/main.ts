@@ -1,0 +1,311 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './style.css';
+import { STOPS, TRACKS, type Stop, type Track } from './content';
+import { Viewer } from './viewer';
+
+declare const __OFFLINE__: boolean;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+
+const card = $('card'), rail = $('rail'), pins = $('pins'), control = $('control'), tip = $('tip');
+const inTrack = (t: Track) => STOPS.filter((s) => s.track === t);
+const LENSES = [['chemistry', 'Chemistry'], ['energy', 'Energy'], ['engineering', 'Engineering']] as const;
+
+let stop: Stop = STOPS[0];
+let part: string | null = null;
+let lens: (typeof LENSES)[number][0] = 'chemistry';
+let names = false;
+let ready = false;
+let viewer: Viewer;
+
+try {
+  viewer = new Viewer($<HTMLCanvasElement>('view'));
+} catch (error) {
+  fail('This guide needs WebGL, which is turned off or unavailable in this browser.');
+  throw error;
+}
+
+function fail(message: string) {
+  $('fail').textContent = message;
+  $('fail').hidden = false;
+}
+
+/* ---------- Address: #zoom/transistor/gate ---------- */
+
+function readAddress(): [Stop, string | null] {
+  const [, id, p] = location.hash.slice(1).split('/');
+  const s = STOPS.find((x) => x.id === id) ?? STOPS[0];
+  return [s, s.parts.some((x) => x.id === p) ? p : null];
+}
+const writeAddress = () => history.replaceState(null, '', `#${stop.track}/${stop.id}${part ? `/${part}` : ''}`);
+
+/* ---------- Navigation ---------- */
+
+async function go(next: Stop, pick: string | null = null) {
+  if (next === stop && ready) return choose(pick);
+  const a = STOPS.indexOf(stop), b = STOPS.indexOf(next);
+  const move = !ready || stop.track !== 'zoom' || next.track !== 'zoom' ? 'cut' : b > a ? 'in' : 'out';
+  stop = next;
+  part = null;
+  ready = false;
+  pins.replaceChildren();
+  tip.hidden = true;
+  drawNav();
+  drawCard();
+  drawControl();
+  layout();
+  writeAddress();
+  $('apart').setAttribute('aria-pressed', String(!!stop.open));
+  $('fail').hidden = true;
+  try {
+    if (!(await viewer.show(stop, move))) return;
+  } catch (error) {
+    console.error(error);
+    fail('This model did not load. Check your connection and choose the stop again.');
+    return;
+  }
+  ready = true;
+  if (stop.control) viewer.model?.sim?.set(stop.control.value);
+  drawState();
+  drawPins();
+  viewer.preload(STOPS[b + 1]?.id);
+  viewer.preload(STOPS[b - 1]?.id);
+  if (pick) choose(pick);
+}
+
+function choose(id: string | null) {
+  if (!ready) return;
+  part = id;
+  tip.hidden = true;
+  viewer.select(id);
+  drawCard();
+  writeAddress();
+  if (id) $('hint').hidden = true;
+}
+
+function stepPart(d: number) {
+  const list = stop.parts, i = list.findIndex((p) => p.id === part);
+  choose(list[(i < 0 ? (d > 0 ? 0 : list.length - 1) : i + d + list.length) % list.length].id);
+}
+
+function stepStop(d: number) {
+  const list = inTrack(stop.track), next = list[list.indexOf(stop) + d];
+  if (next) void go(next);
+}
+
+/* ---------- Drawing ---------- */
+
+function drawNav() {
+  $('tracks').replaceChildren(...TRACKS.map((t) => {
+    const b = el('button', { textContent: t.name, onclick: () => { if (stop.track !== t.id) void go(inTrack(t.id)[0]); } });
+    if (t.id === stop.track) b.setAttribute('aria-current', 'page');
+    return b;
+  }));
+
+  const list = inTrack(stop.track), at = list.indexOf(stop);
+  rail.className = stop.track === 'zoom' ? 'ruler' : 'steps';
+  const top = Math.log10(list[0].metres ?? 1), span = top - Math.log10(list[list.length - 1].metres ?? 0.1);
+  const items = list.map((s, i) => {
+    const b = el('button', { onclick: () => void go(s) }, el('span', { className: 'name', textContent: s.name }));
+    b.append(el('span', { className: 'size', textContent: s.size ?? String(i + 1) }));
+    if (s === stop) b.setAttribute('aria-current', 'step');
+    // The ruler is a true log scale, so the big jump between die and wiring is visible.
+    b.style.setProperty('--at', String(s.metres ? (top - Math.log10(s.metres)) / span : i / (list.length - 1)));
+    return b;
+  });
+  const ticks = el('div', { className: 'ticks' });
+  if (stop.track === 'zoom') {
+    for (let d = Math.floor(top); d >= top - span; d--) {
+      const t = el('i');
+      t.style.setProperty('--at', String((top - d) / span));
+      ticks.append(t);
+    }
+  }
+  const arrow = (d: number, label: string, sign: string) => el('button', { className: 'hop', ariaLabel: label, textContent: sign, disabled: !list[at + d], onclick: () => stepStop(d) });
+  rail.replaceChildren(ticks, ...items,
+    el('div', { className: 'compact' }, arrow(-1, 'Previous stop', '‹'),
+      el('span', {}, el('b', { textContent: stop.name }), ` ${stop.size ?? `step ${at + 1}`}`), arrow(1, 'Next stop', '›')));
+}
+
+function drawCard() {
+  const p = stop.parts.find((x) => x.id === part);
+  const i = p ? stop.parts.indexOf(p) : -1;
+  const list = inTrack(stop.track), next = list[list.indexOf(stop) + 1];
+  const body: Node[] = [];
+  if (p) {
+    body.push(
+      el('button', { className: 'back', textContent: `‹ ${stop.title}`, onclick: () => choose(null) }),
+      el('h1', { textContent: p.name }), el('p', { className: 'lead', textContent: p.text }));
+    if (p.id === stop.portal && next) {
+      body.push(el('button', { className: 'dive', textContent: `Zoom in to the ${next.name.toLowerCase()}`, onclick: () => void go(next) }));
+    }
+  } else {
+    body.push(
+      el('p', { className: 'compare', textContent: stop.size ? `${stop.size}. ${stop.compare}` : stop.compare }),
+      el('h1', { textContent: stop.title }), el('p', { className: 'lead', textContent: stop.text }));
+    const tabs = el('div', { className: 'tabs' });
+    tabs.setAttribute('role', 'tablist');
+    for (const [id, name] of LENSES) {
+      const b = el('button', { textContent: name, onclick: () => { lens = id; drawCard(); card.querySelector<HTMLElement>('[aria-selected=true]')?.focus(); } });
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(id === lens));
+      tabs.append(b);
+    }
+    const panel = el('div', { className: 'lens' }, el('p', { textContent: stop.lenses[lens] }));
+    panel.setAttribute('role', 'tabpanel');
+    if (lens === 'energy') panel.prepend(el('div', { id: 'diagram' }));
+    body.push(tabs, panel);
+  }
+  card.replaceChildren(
+    el('div', { className: 'body' }, ...body),
+    el('div', { className: 'pager' },
+      el('button', { ariaLabel: 'Previous part', textContent: '‹', onclick: () => stepPart(-1) }),
+      el('span', { textContent: p ? `Part ${i + 1} of ${stop.parts.length}` : `${stop.parts.length} parts` }),
+      el('button', { ariaLabel: 'Next part', textContent: '›', onclick: () => stepPart(1) })));
+  drawState();
+  for (const pin of pins.children) pin.classList.toggle('on', (pin as HTMLElement).dataset.part === part);
+}
+
+function drawControl() {
+  const c = stop.control;
+  control.hidden = !c;
+  if (!c) return control.replaceChildren();
+  const set = (x: number) => { c.value = x; viewer.model?.sim?.set(x); drawState(); };
+  const out = el('output', { id: 'readout' });
+  if (c.range) {
+    const [min, max, step] = c.range;
+    const input = el('input', { type: 'range', id: 'dial', min: String(min), max: String(max), step: String(step) });
+    input.value = String(c.value);
+    input.oninput = () => set(Number(input.value));
+    control.replaceChildren(el('div', { className: 'row' }, el('label', { htmlFor: 'dial', textContent: c.label }), out), input,
+      el('div', { className: 'row ends' }, el('span', { textContent: c.ends?.[0] }), el('span', { textContent: c.ends?.[1] })));
+  } else {
+    const group = el('div', { className: 'choices' });
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', c.label);
+    c.options?.forEach((o, i) => {
+      const b = el('button', { textContent: o, onclick: () => { set(i); [...group.children].forEach((k, j) => k.setAttribute('aria-pressed', String(i === j))); } });
+      b.setAttribute('aria-pressed', String(i === c.value));
+      group.append(b);
+    });
+    control.replaceChildren(el('div', { className: 'row' }, el('span', { className: 'label', textContent: c.label }), out), group);
+  }
+}
+
+/** Refresh the text and diagram that follow the simulation. */
+function drawState() {
+  const sim = ready ? viewer.model?.sim : undefined;
+  const out = document.getElementById('readout'), dia = document.getElementById('diagram');
+  const line = sim?.readout?.() ?? '';
+  if (out && out.textContent !== line) out.textContent = line;
+  if (dia) {
+    const s = sim?.diagram?.() ?? '';
+    if (dia.dataset.s !== s) { dia.innerHTML = s; dia.dataset.s = s; }
+  }
+}
+
+function drawPins() {
+  pins.replaceChildren(...stop.parts.map((p) => {
+    const b = el('button', { onclick: () => choose(part === p.id ? null : p.id) }, el('i'), el('span', { textContent: p.name }));
+    b.dataset.part = p.id;
+    b.setAttribute('aria-label', p.name);
+    return b;
+  }));
+}
+
+function placePins() {
+  if (!ready) return;
+  const taken: { x: number; y: number; w: number }[] = [];
+  const list = ([...pins.children] as HTMLElement[]).map((pin) => ({ pin, at: viewer.project(pin.dataset.part!) }));
+  list.sort((a, b) => (a.at?.y ?? 0) - (b.at?.y ?? 0));
+  for (const { pin, at } of list) {
+    if (!at) { pin.style.visibility = 'hidden'; continue; }
+    let y = at.y;
+    if (names) {
+      // Nudge names down until they stop overlapping.
+      const w = pin.offsetWidth;
+      for (const t of taken) if (Math.abs(t.x - at.x) < (t.w + w) / 2 + 60 && y < t.y + 27 && y > t.y - 27) y = t.y + 27;
+      taken.push({ x: at.x, y, w });
+    }
+    pin.style.visibility = '';
+    pin.style.transform = `translate(${at.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+}
+
+/* ---------- Layout ---------- */
+
+function layout() {
+  const w = innerWidth, h = innerHeight;
+  const c = card.getBoundingClientRect(), r = rail.getBoundingClientRect(), k = control.hidden ? null : control.getBoundingClientRect();
+  const head = document.querySelector('header')!.getBoundingClientRect().bottom;
+  viewer.free = w > 820
+    ? { left: r.right, right: w - c.left, top: head, bottom: k ? h - k.top : 40 }
+    : { left: 0, right: 0, top: k ? k.bottom : r.bottom, bottom: h - c.top };
+  viewer.resize();
+}
+
+/* ---------- Wiring ---------- */
+
+viewer.onPick = (p) => {
+  if (!ready || (!p && !part)) return;
+  choose(p === part ? null : p);
+};
+viewer.onHover = (p, x, y) => {
+  const found = p && p !== part ? stop.parts.find((q) => q.id === p) : null;
+  tip.hidden = !found || names;
+  if (found) { tip.textContent = found.name; tip.style.transform = `translate(${x + 14}px, ${y + 16}px)`; }
+};
+viewer.onFrame = () => { placePins(); drawState(); };
+
+$('apart').onclick = () => {
+  const on = $('apart').getAttribute('aria-pressed') !== 'true';
+  $('apart').setAttribute('aria-pressed', String(on));
+  viewer.takeApart(on);
+};
+$('names').onclick = () => {
+  names = !names;
+  $('names').setAttribute('aria-pressed', String(names));
+  pins.classList.toggle('named', names);
+};
+
+const sheet = $('sheet'), more = $('more');
+const toggleSheet = (on: boolean) => { sheet.hidden = !on; more.setAttribute('aria-expanded', String(on)); };
+if (__OFFLINE__) {
+  more.parentElement!.remove();
+} else {
+  const copy = el('button', { textContent: 'Copy link to this view' });
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); copy.textContent = 'Link copied'; }
+    catch { copy.textContent = 'Copy the address bar instead'; }
+    setTimeout(() => { copy.textContent = 'Copy link to this view'; }, 2200);
+  };
+  const file = (name: string, note: string, href: string) => el('a', { href, download: '' }, el('b', { textContent: name }), el('span', { textContent: note }));
+  sheet.append(copy,
+    file('Offline copy', 'One file. Opens in any browser, no internet.', './downloads/inside-a-chip.html'),
+    file('3D models', 'For Blender, PowerPoint or 3D viewers.', './downloads/semiconductor-3d-models.zip'));
+  more.onclick = () => toggleSheet(!!sheet.hidden);
+  document.addEventListener('pointerdown', (e) => { if (!more.parentElement!.contains(e.target as Node)) toggleSheet(false); });
+}
+
+addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (e.metaKey || e.ctrlKey || e.altKey || t.matches('input')) return;
+  const act: Record<string, () => void> = {
+    ArrowRight: () => stepPart(1), ArrowLeft: () => stepPart(-1),
+    ArrowDown: () => stepStop(1), ArrowUp: () => stepStop(-1),
+    Escape: () => (sheet.hidden ? choose(null) : toggleSheet(false)),
+  };
+  if (act[e.key]) { e.preventDefault(); act[e.key](); }
+});
+addEventListener('resize', () => { layout(); if (ready && !part) viewer.reset(); });
+addEventListener('hashchange', () => { const [s, p] = readAddress(); void go(s, p); });
+$('view').addEventListener('pointerdown', () => { $('hint').hidden = true; }, { once: true });
+
+const [first, firstPart] = readAddress();
+stop = first;
+void document.fonts.ready.then(() => go(first, firstPart));
