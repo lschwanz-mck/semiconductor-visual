@@ -38,16 +38,25 @@ export interface Stop {
   headroom?: number;
 }
 
-export const TRACKS: { id: Track; name: string }[] = [
-  { id: 'zoom', name: 'Zoom in' },
-  { id: 'make', name: 'Make a chip' },
-  { id: 'use', name: 'Put it to use' },
+export const TRACKS: { id: Track; name: string; headline: string; about: string }[] = [
+  {
+    id: 'zoom', name: 'Zoom in', headline: 'From circuit board to single atom',
+    about: 'Computers run on tiny silicon switches. Go down seven scales, from board to package, die, wiring, transistor, crystal and atom, to see what each is made of.',
+  },
+  {
+    id: 'make', name: 'Make a chip', headline: 'How sand becomes a chip',
+    about: 'Chips are built up in layers on a disc of silicon. Follow seven steps: grow a crystal, slice it, print a pattern, etch, dope, wire it up, then cut and package.',
+  },
+  {
+    id: 'use', name: 'Put it to use', headline: 'One idea, seven jobs',
+    about: 'Each device controls where electrons can go. Used in different ways, that steers current, computes, remembers, stores files, makes light, harvests sunlight and delivers power.',
+  },
 ];
 
 export const STOPS: Stop[] = [
   {
     id: 'board', track: 'zoom', name: 'Board', title: 'Computer board', metres: 0.24, size: '24 cm',
-    compare: 'About a sheet of paper',
+    compare: 'A little smaller than a sheet of paper',
     text: 'Every dark square here is a semiconductor with a different job: think, remember, store or deliver power.',
     lenses: {
       chemistry: 'The chips are silicon. The board is glass fibre and epoxy, wired with copper and joined with tin-based solder.',
@@ -109,7 +118,7 @@ export const STOPS: Stop[] = [
   },
   {
     id: 'wiring', track: 'zoom', name: 'Wiring', title: 'Wiring stack', metres: 2e-6, size: '2 µm',
-    compare: 'About a small bacterium',
+    compare: 'About the length of an E. coli bacterium',
     text: 'Above the transistors rises a tower of copper. A modern chip holds many kilometres of it.',
     lenses: {
       chemistry: 'Copper atoms wander into silicon and ruin it, so every wire wears a thin barrier such as tantalum nitride.',
@@ -117,7 +126,7 @@ export const STOPS: Stop[] = [
       engineering: 'Thin wires at the bottom make short local links. Thick ones on top carry power and long-distance signals.',
     },
     parts: [
-      { id: 'global', name: 'Global wires', text: 'The thickest wires. Low resistance, so they carry power and long signals.' },
+      { id: 'global', name: 'Global wires', text: 'The thickest wires. Low resistance, so they usually carry power and long signals.' },
       { id: 'middle', name: 'Middle wires', text: 'Connect neighbouring blocks. Each layer runs at right angles to the one below.' },
       { id: 'local', name: 'Local wires', text: 'The finest wires, joining transistors into logic gates.' },
       { id: 'vias', name: 'Vias', text: 'Vertical plugs that link one layer to the next, like lifts between floors.' },
@@ -135,7 +144,7 @@ export const STOPS: Stop[] = [
     lenses: {
       chemistry: 'Source and drain hold added phosphorus or arsenic, which supplies spare electrons.',
       energy: 'With the gate off, electrons face an energy hill. Gate voltage flattens it.',
-      engineering: 'The channel stands up as a fin so the gate can grip three sides. That cuts leakage.',
+      engineering: 'The channel stands up as a fin so the gate can grip three sides, which cuts leakage. The newest chips surround it completely.',
     },
     parts: [
       { id: 'gate', name: 'Gate', text: 'The control terminal. Its electric field reaches into the channel without touching it.' },
@@ -154,7 +163,7 @@ export const STOPS: Stop[] = [
   {
     id: 'crystal', track: 'zoom', name: 'Crystal', title: 'Silicon crystal', metres: 1.1e-9, size: '1.1 nm',
     compare: 'Half the width of DNA',
-    text: 'Each atom holds four neighbours. Swap in a rare foreign atom and the crystal starts to conduct.',
+    text: 'Each atom holds four neighbours. Swap in a rare foreign atom and the crystal conducts far better.',
     lenses: {
       chemistry: 'Phosphorus brings five outer electrons, one more than the bonds need. Boron brings three, leaving a hole.',
       energy: 'Electrons need 1.12 eV to break free of a bond. Dopants cut that to about 0.045 eV, so room heat is enough.',
@@ -171,7 +180,7 @@ export const STOPS: Stop[] = [
   },
   {
     id: 'atom', track: 'zoom', name: 'Atom', title: 'Silicon atom', metres: 2.2e-10, size: '0.2 nm',
-    compare: 'About 350,000 across a hair',
+    compare: 'About 300,000 across a hair',
     text: 'Fourteen electrons, but only the outer four matter. They make silicon a semiconductor.',
     lenses: {
       chemistry: 'Four outer electrons means four bonds. That is why silicon forms such a regular crystal.',
@@ -191,14 +200,14 @@ export const STOPS: Stop[] = [
     text: 'Purified sand is melted, then drawn slowly upward into one enormous crystal.',
     lenses: {
       chemistry: 'Quartz sand is silicon dioxide. Carbon strips the oxygen; distillation then takes it past 99.9999999% pure.',
-      energy: 'Silicon melts at 1,414 °C. Holding it there for days is one of the energy-hungry steps.',
+      energy: 'Silicon melts at 1,414 °C. Holding it there for a day or more takes a lot of energy.',
       engineering: 'Pull and spin rates set the diameter. Slower gives a wider crystal.',
     },
     parts: [
       { id: 'seed', name: 'Seed crystal', text: 'A small perfect crystal. Atoms in the melt copy its pattern as they freeze.' },
       { id: 'ingot', name: 'Ingot', text: 'One single crystal, typically 300 mm wide, with every atom in line.' },
       { id: 'melt', name: 'Molten silicon', text: 'Liquid silicon at just over 1,414 °C. A trace of dopant is often mixed in here.' },
-      { id: 'crucible', name: 'Quartz crucible', text: 'Holds the melt without contaminating it, inside an argon-filled chamber.' },
+      { id: 'crucible', name: 'Quartz crucible', text: 'Holds the melt under argon gas. It slowly dissolves, adding a trace of oxygen to the crystal.' },
       { id: 'heater', name: 'Graphite heater', text: 'Surrounds the crucible and keeps the melt temperature steady.' },
     ],
   },
@@ -212,22 +221,22 @@ export const STOPS: Stop[] = [
     },
     parts: [
       { id: 'ingot', name: 'Ingot', text: 'Ground to an exact diameter before cutting.' },
-      { id: 'saw', name: 'Wire saw', text: 'Fast-moving wire carrying diamond grit cuts hundreds of wafers in one pass.' },
+      { id: 'saw', name: 'Wire saw', text: 'Fast-moving wire and hard grit cut hundreds of wafers in one pass.' },
       { id: 'blanks', name: 'Cut wafers', text: 'Rough discs, still to be ground, etched and polished.' },
       { id: 'wafer', name: 'Polished wafer', text: 'The blank page. Hundreds of chips will be built on it at once.' },
       { id: 'notch', name: 'Notch', text: 'A tiny cut that shows machines which way the crystal points.' },
     ],
   },
   {
-    id: 'print', track: 'make', name: 'Print', title: 'Print the pattern', compare: 'Step 3. Features down to about 13 nm',
+    id: 'print', track: 'make', name: 'Print', title: 'Print the pattern', compare: 'Step 3. Features down to 13 nm, or 8 nm on the newest machines',
     text: 'Light shrinks a circuit pattern onto the wafer, much as a projector would in reverse.',
     lenses: {
-      chemistry: 'The wafer wears a light-sensitive film called resist. Exposed areas change and wash away in developer.',
-      energy: 'Each photon of this light carries 92 eV, enough to be absorbed by air. The machine runs in vacuum.',
+      chemistry: 'The wafer wears a light-sensitive film called resist. In the common “positive” type, exposed areas wash away in developer.',
+      energy: 'Each photon carries 92 eV and is absorbed by almost everything, even air. So the machine runs in vacuum.',
       engineering: 'Finer light draws finer lines. Extreme ultraviolet has a wavelength of just 13.5 nm.',
     },
     parts: [
-      { id: 'source', name: 'Light source', text: 'A laser strikes droplets of molten tin 50,000 times a second. The plasma emits the light.' },
+      { id: 'source', name: 'Light source', text: 'A laser strikes droplets of molten tin about 50,000 times a second. The plasma emits the light.' },
       { id: 'mirrors', name: 'Mirrors', text: 'Lenses would absorb this light, so mirrors do all the focusing. Real machines use more than shown.' },
       { id: 'mask', name: 'Mask', text: 'The master pattern for one layer, drawn four times larger than the chip.' },
       { id: 'beam', name: 'Extreme ultraviolet', text: 'Invisible in life; shown violet here. It carries the pattern from mask to wafer.' },
@@ -296,7 +305,7 @@ export const STOPS: Stop[] = [
       engineering: 'The share of working chips is called yield. It largely decides what each one costs.',
     },
     parts: [
-      { id: 'blade', name: 'Dicing blade', text: 'A diamond-edged wheel thinner than a hair cuts between the chips.' },
+      { id: 'blade', name: 'Dicing blade', text: 'A diamond-edged wheel about as thin as a hair cuts between the chips.' },
       { id: 'wafer', name: 'Finished wafer', text: 'Up to three months and around a thousand process steps in the making.' },
       { id: 'die', name: 'Good die', text: 'Passed its test, picked up and flipped so that its bumps face down.' },
       { id: 'base', name: 'Package base', text: 'Fans the tiny bumps out to larger solder balls.' },
@@ -308,7 +317,7 @@ export const STOPS: Stop[] = [
     id: 'diode', track: 'use', name: 'Diode', title: 'Diode: a one‑way valve', compare: 'Chargers, power supplies, radios',
     text: 'Join n-type to p-type silicon and current flows one way only. Most other devices build on this junction.',
     lenses: {
-      chemistry: 'At the border, spare electrons fall into holes. What remains is a zone with no free charge.',
+      chemistry: 'At the border, spare electrons fall into holes. What remains is a zone with almost no free charge.',
       energy: 'The junction makes a step of about 0.7 eV. Forward voltage lowers it; reverse voltage raises it.',
       engineering: 'Four diodes in a bridge turn alternating current from the wall into direct current.',
     },
@@ -323,7 +332,7 @@ export const STOPS: Stop[] = [
   },
   {
     id: 'logic', track: 'use', name: 'Logic', title: 'Logic: a NOT gate', compare: 'Processors, phones, everything digital',
-    text: 'Two opposite transistors share one input. Exactly one is on, so the output is always the reverse.',
+    text: 'Two opposite transistors share one input. Once settled, exactly one is on, so the output is always the reverse.',
     lenses: {
       chemistry: 'One transistor is built to carry electrons and the other holes, side by side in the same crystal.',
       energy: 'Power flows mainly while switching. At rest, one of the two is always off, so little is wasted.',
@@ -345,7 +354,7 @@ export const STOPS: Stop[] = [
     text: 'One transistor, one capacitor, one bit. Charge means 1 and no charge means 0.',
     lenses: {
       chemistry: 'The capacitor uses oxides of zirconium or hafnium, which store more charge than plain glass.',
-      energy: 'Charge leaks away, so each cell is rewritten about every 64 ms, even when idle.',
+      energy: 'Charge leaks away, so each cell is rewritten every 32 to 64 ms, even when idle.',
       engineering: 'The capacitor is a tall thin cylinder: large surface, tiny footprint.',
     },
     parts: [
@@ -365,7 +374,7 @@ export const STOPS: Stop[] = [
     lenses: {
       chemistry: 'Silicon nitride contains defects that catch electrons and hold them in place.',
       energy: 'About 20 volts lets electrons tunnel through a barrier they could never climb.',
-      engineering: 'Cells are stacked in hundreds of layers, and one deep hole is drilled through them all.',
+      engineering: 'Cells are stacked in hundreds of layers. Deep holes are etched through the stack, often in two or three stages.',
     },
     parts: [
       { id: 'wordlines', name: 'Word lines', text: 'Each metal layer controls one cell in every pillar. More layers, more storage.' },
@@ -403,14 +412,14 @@ export const STOPS: Stop[] = [
     text: 'An LED in reverse. Light frees electrons, and the junction sweeps them out as current.',
     lenses: {
       chemistry: 'A thin phosphorus-rich layer on top of boron-doped silicon forms the junction.',
-      energy: 'Photons below 1.12 eV pass through; extra energy becomes heat. A single silicon junction tops out near 29%.',
+      energy: 'Photons below 1.12 eV pass through; extra energy becomes heat. The best silicon cells turn about 27% of sunlight into electricity.',
       engineering: 'A silicon nitride coating cuts reflection from over 30% to a few percent. It also gives cells their blue tint.',
     },
     parts: [
       { id: 'fingers', name: 'Silver fingers', text: 'Collect electrons. Kept thin so they shade as little as possible.' },
       { id: 'coating', name: 'Anti-reflection coating', text: 'Lets light in instead of bouncing it away.' },
       { id: 'n', name: 'n-type layer', text: 'Very thin, so light reaches the junction just below.' },
-      { id: 'p', name: 'p-type base', text: 'Absorbs most of the light. Freed electrons drift up to the junction.' },
+      { id: 'p', name: 'p-type base', text: 'Absorbs most of the light. Freed electrons wander until they reach the junction.' },
       { id: 'back', name: 'Back contact', text: 'Completes the circuit by returning electrons.' },
     ],
     control: { label: 'Sunlight', range: [0, 1, 0.01], value: 0.8, ends: ['Dark', 'Full sun'] },

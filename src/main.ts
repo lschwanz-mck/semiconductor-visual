@@ -55,7 +55,9 @@ async function go(next: Stop, pick: string | null = null) {
   ready = false;
   pins.replaceChildren();
   tip.hidden = true;
+  $('recenter').hidden = true;
   drawNav();
+  drawHeadline();
   drawCard();
   drawControl();
   layout();
@@ -82,6 +84,7 @@ function choose(id: string | null) {
   if (!ready) return;
   part = id;
   tip.hidden = true;
+  $('recenter').hidden = true;
   viewer.select(id);
   drawCard();
   writeAddress();
@@ -130,6 +133,12 @@ function drawNav() {
   rail.replaceChildren(ticks, ...items,
     el('div', { className: 'compact' }, arrow(-1, 'Previous stop', '‹'),
       el('span', {}, el('b', { textContent: stop.name }), ` ${stop.size ?? `step ${at + 1}`}`), arrow(1, 'Next stop', '›')));
+}
+
+function drawHeadline() {
+  const t = TRACKS.find((x) => x.id === stop.track)!;
+  $('headline').querySelector('h2')!.textContent = t.headline;
+  $('headline').querySelector('p')!.textContent = t.about;
 }
 
 function drawCard() {
@@ -243,8 +252,9 @@ function layout() {
   const w = innerWidth, h = innerHeight;
   const c = card.getBoundingClientRect(), r = rail.getBoundingClientRect(), k = control.hidden ? null : control.getBoundingClientRect();
   const head = document.querySelector('header')!.getBoundingClientRect().bottom;
+  const top = $('headline').hidden ? head : $('headline').getBoundingClientRect().bottom;
   viewer.free = w > 820
-    ? { left: r.right, right: w - c.left, top: head, bottom: k ? h - k.top : 40 }
+    ? { left: r.right, right: w - c.left, top, bottom: k ? h - k.top : 40 }
     : { left: 0, right: 0, top: k ? k.bottom : r.bottom, bottom: h - c.top };
   viewer.resize();
 }
@@ -273,6 +283,37 @@ $('names').onclick = () => {
   pins.classList.toggle('named', names);
 };
 
+/* Preferences survive a reload. Storage can be blocked, so failures are ignored. */
+const recall = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const remember = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
+
+function setAbout(on: boolean) {
+  $('headline').hidden = !on;
+  $('about').setAttribute('aria-pressed', String(on));
+  $('hint').classList.toggle('away', on);
+  if (!ready) return;
+  layout();
+  if (!part) viewer.reset();
+}
+const toggleAbout = () => { const on = !!$('headline').hidden; setAbout(on); remember('overview', on ? 'on' : 'off'); };
+$('about').onclick = toggleAbout;
+$('unabout').onclick = () => { toggleAbout(); $('about').focus(); };
+
+function setDark(on: boolean) {
+  document.documentElement.dataset.theme = on ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]')!.setAttribute('content', on ? '#161e1c' : '#e6ebe9');
+  $('theme').setAttribute('aria-pressed', String(on));
+  viewer.setDark(on);
+}
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const toggleDark = () => { setDark(!isDark()); remember('theme', isDark() ? 'dark' : 'light'); };
+$('theme').onclick = toggleDark;
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!recall('theme')) setDark(e.matches); });
+
+viewer.onMoved = () => { $('recenter').hidden = false; };
+const recenter = () => { $('recenter').hidden = true; if (part) choose(null); else viewer.reset(); };
+$('recenter').onclick = recenter;
+
 const sheet = $('sheet'), more = $('more');
 const toggleSheet = (on: boolean) => { sheet.hidden = !on; more.setAttribute('aria-expanded', String(on)); };
 if (__OFFLINE__) {
@@ -298,6 +339,7 @@ addEventListener('keydown', (e) => {
   const act: Record<string, () => void> = {
     ArrowRight: () => stepPart(1), ArrowLeft: () => stepPart(-1),
     ArrowDown: () => stepStop(1), ArrowUp: () => stepStop(-1),
+    d: toggleDark, o: toggleAbout, r: recenter,
     Escape: () => (sheet.hidden ? choose(null) : toggleSheet(false)),
   };
   if (act[e.key]) { e.preventDefault(); act[e.key](); }
@@ -308,4 +350,7 @@ $('view').addEventListener('pointerdown', () => { $('hint').hidden = true; }, { 
 
 const [first, firstPart] = readAddress();
 stop = first;
+setDark(isDark());
+// On a phone the overview would cover the model, so it waits to be asked for.
+setAbout(recall('overview') ? recall('overview') === 'on' && innerWidth > 820 : innerWidth > 820);
 void document.fonts.ready.then(() => go(first, firstPart));

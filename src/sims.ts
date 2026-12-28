@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { B, glow, type Model } from './viewer';
 
-export const BLUE = 0x0f3ad6, RED = 0xc4290c, VIOLET = 0x8a5cf0, SUN = 0xf2a900;
+export const BLUE = 0x0f3ad6, RED = 0xc4290c, BLUE_ON_DARK = 0x5c86ff, RED_ON_DARK = 0xff6a48, VIOLET = 0x8a5cf0, SUN = 0xf2a900;
 
 export interface Sim {
   group: THREE.Group;
@@ -9,6 +9,8 @@ export interface Sim {
   tick(dt: number, time: number): void;
   /** One short line describing the current state. */
   readout?(): string;
+  /** Lighten carriers that float against the page, so they show on a dark one. */
+  dark?(on: boolean): void;
   /** SVG for the Energy tab. */
   diagram?(): string;
 }
@@ -36,6 +38,12 @@ class Dots {
     this.u = Float32Array.from({ length: count }, () => Math.random());
     this.seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random(), rand(0.75, 1.25)]);
     group.add(this.mesh);
+  }
+
+  paint(hex: number) {
+    const mat = this.mesh.material as THREE.MeshStandardMaterial;
+    mat.color.set(hex);
+    mat.emissive.set(hex);
   }
 
   tick(dt: number, time: number) {
@@ -148,6 +156,7 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
         dopant.pivot.scale.setScalar(x === 0 ? 0.92 : x === 1 ? 1.12 : 0.86);
       },
       tick(dt, t) { electrons.tick(dt, t); holes.tick(dt, t); },
+      dark(on) { electrons.paint(on ? BLUE_ON_DARK : BLUE); holes.paint(on ? RED_ON_DARK : RED); },
       readout: () => ['Almost no free charge', 'Spare electron: n-type', 'Missing electron: p-type'][mode],
       diagram() {
         return svg('Energy bands of silicon',
@@ -173,6 +182,10 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
     return {
       group,
       set() {},
+      dark(on) {
+        const outer = group.children[2] as THREE.InstancedMesh;
+        (outer.material as THREE.MeshStandardMaterial).color.set(on ? BLUE_ON_DARK : BLUE);
+      },
       tick(_dt, t) {
         for (const o of group.children) {
           const ring = o as THREE.InstancedMesh, { r, n, speed } = ring.userData;
@@ -244,6 +257,7 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
         ions.share = x;
       },
       tick(dt, t) { ions.tick(dt, t); },
+      dark(on) { ions.paint(on ? BLUE_ON_DARK : BLUE); },
       readout: () => (dose === 0 ? 'Still p-type' : dose < 0.35 ? 'Starting to turn n-type' : 'n-type: source and drain formed'),
     };
   },

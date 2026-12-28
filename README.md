@@ -19,7 +19,9 @@ Each stop has a short chemistry, energy and engineering note. Many have a contro
 
 The address bar always points to the current view, so a link such as `#zoom/transistor/gate` opens that part.
 
-Keys: `←` `→` change part, `↑` `↓` change stop, `Esc` goes back.
+Keys: `←` `→` change part, `↑` `↓` change stop, `Esc` goes back, `O` overview, `D` dark mode, `R` reset view.
+
+The facts and their sources are listed in [`FACT_CHECK.md`](FACT_CHECK.md).
 
 ## Turn on hosting (once)
 

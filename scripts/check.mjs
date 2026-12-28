@@ -26,7 +26,7 @@ const loaded = (page, n) => page.waitForFunction((n) => document.querySelectorAl
   && (!n || document.querySelector('#rail [aria-current] .name').textContent === n), n, { timeout: 60000 });
 
 for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 640 }, reducedMotion: 'reduce', offline: label === 'offline' });
+  const context = await browser.newContext({ viewport: { width: 1000, height: 640 }, reducedMotion: 'reduce', colorScheme: 'light', offline: label === 'offline' });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -72,6 +72,32 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
   }
   await page.keyboard.press('ArrowUp');
   await loaded(page, 'Crystal');
+  // Section headline, dark mode and reset view.
+  const seen = new Set();
+  for (const track of ['Make a chip', 'Put it to use', 'Zoom in']) {
+    await page.click(`#tracks >> text=${track}`);
+    await loaded(page);
+    seen.add(await page.textContent('#headline h2'));
+  }
+  assert.equal(seen.size, 3, 'each section has its own headline');
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  assert.equal(await theme(), 'light');
+  await page.click('#unabout');
+  await page.click('#theme');
+  await page.reload();
+  await loaded(page);
+  assert.equal(await theme(), 'dark', 'dark mode is remembered');
+  assert.ok(await page.isHidden('#headline'), 'hidden overview is remembered');
+  await page.keyboard.press('o');
+  assert.ok(await page.isVisible('#headline'));
+  assert.ok(await page.isHidden('#recenter'));
+  await page.mouse.move(420, 420);
+  await page.mouse.down();
+  await page.mouse.move(520, 400, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForSelector('#recenter', { state: 'visible' });
+  await page.click('#recenter');
+  assert.ok(await page.isHidden('#recenter'));
   assert.deepEqual(errors, []);
   if (label === 'hosted') {
     for (const f of ['inside-a-chip.html', 'semiconductor-3d-models.zip']) assert.equal((await page.request.head(hosted + 'downloads/' + f)).status(), 200);
