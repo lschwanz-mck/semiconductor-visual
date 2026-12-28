@@ -45,13 +45,10 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
       await loaded(page, name);
       await page.waitForFunction(() => [...document.querySelectorAll('#pins button')].every((p) => p.style.transform || p.style.visibility));
       const pins = await page.$$eval('#pins button', (x) => x.map((p) => ({ part: p.dataset.part, seen: p.style.visibility !== 'hidden' && !!p.style.transform })));
-      // In a staged process some parts appear only at certain stages, so look through all of them.
       const stages = await page.$$eval('.flow .choices button', (x) => x.map((b) => b.textContent));
-      const seen = new Set(pins.filter((p) => p.seen).map((p) => p.part)), stories = new Set();
+      const stories = new Set();
       for (const stage of stages) {
         await page.click(`.choices button:text-is("${stage}")`);
-        await page.waitForTimeout(150);
-        for (const p of await page.$$eval('#pins button', (x) => x.filter((b) => b.style.visibility !== 'hidden').map((b) => b.dataset.part))) seen.add(p);
         for (const tab of ['Chemistry', 'Energy', 'Engineering']) {
           await page.click(`[role=tab]:text-is("${tab}")`);
           stories.add(await page.textContent('.lens > p'));
@@ -60,7 +57,7 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
         assert.ok(await page.textContent('#readout'));
       }
       assert.equal(stories.size, stages.length * 3, `${name}: every stage has its own notes`);
-      for (const p of pins) assert.ok(seen.has(p.part), `${name}: marker "${p.part}" is missing from the model`);
+      if (!stages.length) for (const p of pins) assert.ok(p.seen, `${name}: marker "${p.part}" is missing from the model`);
       intros.add(await page.textContent('#headline h2'));
       const openTopics = async () => {
         for (const d of await page.$$('.learn')) {
@@ -75,7 +72,7 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
         await page.click('[aria-label="Next part"]');
         await openTopics();
         assert.ok(page.url().endsWith(`/${p.part}`), `${name}: paging should reach ${p.part}`);
-        // Choosing a part moves to a stage where it can be seen.
+        // In a process some parts appear only at certain stages. Choosing one moves to a stage where it can be seen.
         if (stages.length) await page.waitForFunction((id) => document.querySelector(`#pins [data-part="${id}"]`).style.visibility !== 'hidden', p.part);
       }
       const dial = page.locator('#dial');
@@ -91,12 +88,12 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
       stops++; parts += pins.length;
     }
   }
-  // Follow the blue button from bare resist to finished wires.
+  // Follow the blue button from crystal to finished chip, and on to the first device.
   await page.click('#tracks >> text=Make a chip');
   await loaded(page, 'Grow');
-  await page.locator('#rail > button', { hasText: 'Print' }).click();
-  await loaded(page, 'Print');
-  for (const [next, clicks] of [['Etch', 3], ['Dope', 3], ['Wire', 4], ['Cut and pack', 4]]) {
+  await page.click('.dive');
+  await loaded(page, 'Slice');
+  for (const [next, clicks] of [['Print', 3], ['Etch', 3], ['Dope', 3], ['Wire', 4], ['Cut and pack', 4], ['Diode', 4]]) {
     for (let i = 0; i < clicks; i++) await page.click('.next');
     await loaded(page, next);
   }

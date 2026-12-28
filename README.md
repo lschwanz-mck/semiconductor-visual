@@ -6,7 +6,7 @@ An interactive 3D guide to semiconductors, for learning and teaching. Turn each 
 - **Make a chip**: grow, slice, print, etch, dope, wire, package
 - **Put it to use**: diode, logic, memory, storage, LED, solar cell, power transistor
 
-Each stop has a short chemistry, energy and engineering note. Many have a control to try, such as gate voltage or dopant. Print, etch, dope and wire follow one patch of silicon through 14 stages, and the notes change with each stage.
+Each stop has a short chemistry, energy and engineering note. Many have a control to try, such as gate voltage or dopant. Making a chip starts with a whole wafer, zooms in on one speck of it for steps 3 to 6, then zooms back out. The notes change with each stage.
 
 **Site:** https://lschwanz-mck.github.io/semiconductor-visual/ (after the one-time setup below)
 

@@ -145,6 +145,14 @@ function drawNav() {
       ticks.append(t);
     }
   }
+  if (stop.track === 'make') {
+    // Mark the steps that look at one speck, so the jumps in scale before and after are no surprise.
+    const close = list.map((s, i) => (s.id === 'print' || s.id === 'wire' ? i / (list.length - 1) : -1)).filter((x) => x >= 0);
+    const band = el('div', { className: 'closeup', textContent: 'Zoomed in on one speck' });
+    band.style.setProperty('--from', String(close[0]));
+    band.style.setProperty('--to', String(close[1]));
+    ticks.append(band);
+  }
   const arrow = (d: number, label: string, sign: string) => el('button', { className: 'hop', ariaLabel: label, textContent: sign, disabled: !list[at + d], onclick: () => stepStop(d) });
   rail.replaceChildren(ticks, ...items,
     el('div', { className: 'compact' }, arrow(-1, 'Previous stop', '‹'),
@@ -216,6 +224,7 @@ function drawCard() {
     const more = tale.lensLearn?.[lens];
     if (more && more !== tale.learn) panel.append(learnMore(more));
     body.push(tabs, panel);
+    if (stop.track === 'make' && !stop.stages && next) body.push(el('button', { className: 'dive', textContent: `Step ${list.indexOf(next) + 1}: ${next.name} ›`, onclick: () => void go(next) }));
   }
   card.replaceChildren(
     el('div', { className: 'body' }, ...body),
@@ -268,7 +277,9 @@ function drawStages(list: string[], at: number) {
     group.append(b);
   });
   const track = inTrack(stop.track), after = track[track.indexOf(stop) + 1], last = at === list.length - 1;
-  const next = el('button', { className: 'next', textContent: last ? `Step ${track.indexOf(after) + 1}: ${after.name} ›` : 'Next ›', onclick: () => (last ? void go(after) : setStage(at + 1)) });
+  const use = TRACKS[TRACKS.findIndex((t) => t.id === stop.track) + 1];
+  const [label, onward] = after ? [`Step ${track.indexOf(after) + 1}: ${after.name} ›`, after] : [`${use.name} ›`, inTrack(use.id)[0]];
+  const next = el('button', { className: 'next', textContent: last ? label : 'Next ›', onclick: () => (last ? void go(onward) : setStage(at + 1)) });
   next.dataset.act = 'next';
   control.replaceChildren(
     el('div', { className: 'row' }, el('span', { className: 'label', textContent: `Stage ${at + 1} of ${list.length}` }), el('output', { id: 'readout' })),

@@ -56,6 +56,8 @@ interface StopBase {
   open?: boolean;
   /** Extra height to keep in frame above the model, for falling or rising particles. */
   headroom?: number;
+  /** Use the framing shared by steps 2 to 7 of Make a chip. */
+  frame?: boolean;
 }
 export type Stop = StopBase & ((Story & { stages?: undefined }) | { stages: Stage[] });
 
@@ -63,7 +65,7 @@ export type Stop = StopBase & ((Story & { stages?: undefined }) | { stages: Stag
 export const story = (s: Stop): Story => (s.stages ? s.stages[s.control?.value ?? 0] : s);
 
 const RESIST = '#b0487f', CHANGED = '#e9a9c9', LIGHT = '#8a5cf0', SILICON = '#76838f', GAS = '#9aa7ad', GLASS = '#b4c8c6', AMBER = '#eba51f',
-  TEAL = '#0f9d9d', GREEN = '#3fa34d', NTYPE = '#7398f3', FILM = '#7d5bbe', COPPER = '#cf7440', TUNGSTEN = '#767d86', COVER = '#d3e1df';
+  TEAL = '#0f9d9d', GREEN = '#3fa34d', NTYPE = '#7398f3', FILM = '#7d5bbe', COPPER = '#cf7440', TUNGSTEN = '#767d86', COVER = '#d3e1df', MARK = '#1f55f5';
 
 export const TRACKS: { id: Track; name: string; headline: string; unit: string }[] = [
   { id: 'zoom', name: 'Zoom in', headline: 'From circuit board to single atom', unit: 'level' },
@@ -248,30 +250,59 @@ export const STOPS: Stop[] = [
     ],
   },
   {
-    id: 'slice', track: 'make', name: 'Slice', title: 'Slice into wafers', compare: '300 mm wide, 0.8 mm thick',
-    intro: { headline: 'Cut the crystal into discs', text: 'Chips are made on thin, round slices called wafers. Each wafer has room for hundreds of chips, so they are all made side by side.' },
-    text: 'Wire saws cut the crystal into discs, which are polished until they are nearly atom-smooth.',
-    lenses: {
-      chemistry: 'The final polish is part chemical: a mild alkali softens the surface while fine silica wipes it away.',
-      energy: 'Any roughness scatters electrons and blurs the printing, so smoothness pays off later.',
-      engineering: 'A bigger wafer holds more chips for nearly the same processing effort. Hence 300 mm.',
-    },
+    id: 'slice', track: 'make', name: 'Slice', title: 'Slice into wafers', compare: '300 mm wide, 0.8 mm thick', frame: true,
+    intro: { headline: 'Cut the crystal into discs', text: 'Chips are made on thin, round slices called wafers, hundreds side by side. To see how, we then zoom in on a speck of one chip.' },
+    stages: [
+      {
+        name: 'Saw', key: [[SILICON, 'Silicon crystal'], ['#dcae52', 'Saw wires']],
+        text: 'Fast-moving wires cut the crystal into thin discs, called wafers. One pass cuts hundreds of them.',
+        learn: 'crystal',
+        lenses: {
+          chemistry: 'Every wafer is still part of one crystal, with its atoms in line from edge to edge.',
+          energy: 'Sawing leaves scratches and damaged silicon at the surface. Etching and polishing remove that damage.',
+          engineering: 'A bigger wafer holds more chips for nearly the same processing effort. Hence 300 mm.',
+        },
+      },
+      {
+        name: 'Polish', key: [[SILICON, 'Wafer'], ['#363c40', 'Polishing pad']],
+        text: 'Each wafer is polished until its surface is nearly atom-smooth. It is now a blank page for hundreds of chips.',
+        lenses: {
+          chemistry: 'The final polish is part chemical: a mild alkali softens the surface while fine silica wipes it away.',
+          energy: 'Rough surfaces scatter electrons and waste energy, so smoothness pays off later.',
+          engineering: 'Light can only print a sharp pattern on a flat surface. Any bump would be out of focus.',
+        },
+      },
+      {
+        name: 'Zoom in', key: [[MARK, 'The chip we follow'], [SILICON, 'One speck of it, enlarged']],
+        text: 'Each square will become one chip. We follow the blue one, and zoom in on a speck of it about 2 million times narrower than the wafer.',
+        learn: 'nano', lensLearn: { chemistry: 'semiconductor' },
+        lenses: {
+          chemistry: 'The speck is plain silicon so far. The next four steps cover it, carve it, add atoms to it and wire it up.',
+          energy: 'Nothing here can switch or carry a signal yet. That comes from what is added next.',
+          engineering: 'Steps 3 to 6 happen to every chip on the wafer. We watch one speck because the parts are far too small to see otherwise.',
+        },
+      },
+    ],
     parts: [
-      { id: 'ingot', name: 'Crystal (ingot)', text: 'Ground to an exact diameter before cutting.' },
-      { id: 'saw', name: 'Wire saw', text: 'Fast-moving wire and hard grit cut hundreds of wafers in one pass.' },
-      { id: 'blanks', name: 'Cut wafers', text: 'Rough discs, still to be ground, etched and polished.' },
-      { id: 'wafer', name: 'Polished wafer', text: 'The blank page. Hundreds of chips will be built on it at once.' },
-      { id: 'notch', name: 'Notch', text: 'A tiny cut that shows machines which way the crystal points.' },
+      { id: 'ingot', name: 'Crystal (ingot)', text: 'The crystal grown in step 1, ground to an exact diameter before cutting.', stages: [0] },
+      { id: 'saw', name: 'Wire saw', text: 'Fast-moving wire and hard grit cut hundreds of wafers in one pass.', stages: [0] },
+      { id: 'blanks', name: 'Cut wafers', text: 'Rough discs, still to be ground, etched and polished.', stages: [0] },
+      { id: 'wafer', name: 'Polished wafer', text: 'The blank page. Hundreds of chips will be built on it at once.', stages: [1, 2] },
+      { id: 'notch', name: 'Notch', text: 'A tiny cut that shows machines which way the crystal points.', stages: [1, 2] },
+      { id: 'pad', name: 'Polishing pad', text: 'Spins with a gritty chemical liquid to smooth the surface.', stages: [1] },
+      { id: 'sites', name: 'Future chips', text: 'Only a plan at this point: nothing has been printed. A real wafer usually holds more, smaller chips than drawn here.', stages: [2] },
+      { id: 'chip', name: 'The chip we follow', text: 'One chip among hundreds. It stays blue, so you can find it again when we zoom back out in step 7.', stages: [2] },
+      { id: 'speck', name: 'The speck we follow', text: 'About 150 nanometres across, with room for a few transistors. Steps 3 to 6 all happen here.', learn: 'nano', stages: [2] },
     ],
   },
   // Steps 3 to 6 follow one speck of silicon. Each starts exactly where the last one ended.
   {
-    id: 'print', track: 'make', name: 'Print', title: 'Print a stencil', compare: 'Features down to 13 nm, or 8 nm on the newest machines',
-    intro: { headline: 'First, make a stencil', text: 'The parts are too small to cut with tools, so light turns a film on the wafer into a stencil. Steps 3 to 6 follow this one speck of wafer, hugely magnified.' },
+    id: 'print', track: 'make', name: 'Print', title: 'Print a stencil', compare: 'Features down to 13 nm, or 8 nm on the newest machines', frame: true,
+    intro: { headline: 'First, make a stencil', text: 'This is the speck we zoomed in on. Its parts will be too small to cut with tools, so light turns a film on the surface into a stencil.' },
     stages: [
       {
         name: 'Coat', key: [[RESIST, 'Resist film'], [SILICON, 'Silicon wafer']],
-        text: 'The wafer is covered with an even film called resist. It is sensitive to light, a little like camera film.',
+        text: 'The bare silicon from the last step is covered with an even film called resist. It is sensitive to light, a little like camera film.',
         learn: 'litho',
         lenses: {
           chemistry: 'Resist is a plastic-like material. Light changes its chemistry, and that decides which areas will wash off later.',
@@ -311,7 +342,7 @@ export const STOPS: Stop[] = [
     ],
   },
   {
-    id: 'etch', track: 'make', name: 'Etch', title: 'Etch the silicon', compare: 'Trenches tens of nanometres wide',
+    id: 'etch', track: 'make', name: 'Etch', title: 'Etch the silicon', compare: 'Trenches tens of nanometres wide', frame: true,
     intro: { headline: 'Next, carve the bare silicon', text: 'The stencil from the last step protects some of the silicon. A reactive gas removes the rest. The ridges left standing will become switches.' },
     stages: [
       {
@@ -354,7 +385,7 @@ export const STOPS: Stop[] = [
     ],
   },
   {
-    id: 'dope', track: 'make', name: 'Dope', title: 'Gate and dope', compare: 'Atoms buried tens of nanometres deep',
+    id: 'dope', track: 'make', name: 'Dope', title: 'Gate and dope', compare: 'Atoms buried tens of nanometres deep', frame: true,
     intro: { headline: 'Now turn bare ridges into switches', text: 'On its own, silicon barely conducts. Each fin needs added atoms at both ends so that current can flow, and a gate in the middle to control it. This time the gate itself is the stencil.' },
     stages: [
       {
@@ -407,8 +438,8 @@ export const STOPS: Stop[] = [
     ],
   },
   {
-    id: 'wire', track: 'make', name: 'Wire', title: 'Wire it up', compare: 'Repeated for 10 to 20 layers',
-    intro: { headline: 'Finally, connect the switches', text: 'The transistors are finished but not joined together. The stencil trick is used once more, this time to carve channels that copper will fill.' },
+    id: 'wire', track: 'make', name: 'Wire', title: 'Wire it up', compare: 'Repeated for 10 to 20 layers', frame: true,
+    intro: { headline: 'Then connect the switches', text: 'The transistors are finished but not joined together. The stencil trick is used once more, this time to carve channels that copper will fill.' },
     stages: [
       {
         name: 'Cover', key: [[COVER, 'Insulator'], [NTYPE, 'Doped fin ends'], [AMBER, 'Gate']],
@@ -445,7 +476,7 @@ export const STOPS: Stop[] = [
         lenses: {
           chemistry: 'The polishing liquid softens the copper’s surface, while a fine grit wipes it away.',
           energy: 'Even a thin film of copper left on top would join two wires and let current take a short cut.',
-          engineering: 'A flat surface lets the next layer print in focus. Then it all repeats, for 10 to 20 layers.',
+          engineering: 'A flat surface lets the next layer print in focus. Step 7 begins by repeating all of this for the layers above.',
         },
       },
     ],
@@ -460,20 +491,61 @@ export const STOPS: Stop[] = [
     ],
   },
   {
-    id: 'pack', track: 'make', name: 'Cut and pack', title: 'Cut and package', compare: 'Hundreds of chips per wafer',
-    intro: { headline: 'From wafer to finished chips', text: 'The wafer is now covered in complete chips. They are tested, cut apart and put into packages, ready to go onto a board.' },
-    text: 'Good chips are lifted out, flipped over and mounted on a base that connects them to the world.',
-    lenses: {
-      chemistry: 'The bumps are mostly tin with a little silver. They melt near 220 °C and join in one pass.',
-      energy: 'Chip and base expand differently as they warm. A resin underneath absorbs the strain.',
-      engineering: 'The share of working chips is called yield. It largely decides what each one costs.',
-    },
+    id: 'pack', track: 'make', name: 'Cut and pack', title: 'Finish the chip', compare: 'Hundreds of chips per wafer', frame: true,
+    intro: { headline: 'Zoom back out to a finished chip', text: 'We have watched one speck. The same steps happened everywhere on the wafer at once. Now the wiring is completed, and the wafer is tested, cut up and packaged.' },
+    stages: [
+      {
+        name: 'Stack', key: [[COPPER, 'Copper wires'], [COVER, 'Insulator'], [NTYPE, 'Transistors']],
+        text: 'This is the speck from step 6, with one layer of wires. The same cover, carve, fill and polish steps repeat until there are 10 to 20 layers.',
+        learn: 'reuse',
+        lenses: {
+          chemistry: 'Nothing new is needed. Each layer is copper in a thin barrier, set into fresh insulator.',
+          energy: 'Upper wires are thicker, so they resist current less. They carry power and signals that travel far.',
+          engineering: 'Each layer needs its own stencil. Counting the transistors too, an advanced chip goes through more than 60 rounds of printing.',
+        },
+      },
+      {
+        name: 'Zoom out', key: [[MARK, 'The chip we follow'], ['#4f8a94', 'The other chips']],
+        text: 'Step back, and the speck disappears into the blue chip from step 2. That chip holds billions of transistors, and the wafer holds hundreds of chips.',
+        learn: 'transistor', lensLearn: { engineering: 'nano' },
+        lenses: {
+          chemistry: 'Gases, liquids and beams reach the whole wafer, so all of its chips are treated together.',
+          energy: 'Making a wafer takes a lot of energy. Sharing it among hundreds of chips keeps the amount for each one down.',
+          engineering: 'This is why chips can be cheap despite about a thousand steps: every step works on hundreds of them.',
+        },
+      },
+      {
+        name: 'Cut', key: [['#2a3033', 'Failed chips'], [MARK, 'The chip we follow'], ['#14231f', 'Saw cuts']],
+        text: 'Fine needles test every chip while it is still on the wafer. Failures are marked, then a blade cuts along the gaps between chips.',
+        lenses: {
+          chemistry: 'A speck of dust or a stray metal atom in the wrong place can ruin a chip. That is why chip factories are so clean.',
+          energy: 'The needles feed in power and signals, so each chip runs for the first time during this test.',
+          engineering: 'The share of working chips is called yield. It largely decides what each one costs.',
+        },
+      },
+      {
+        name: 'Package', key: [[MARK, 'Circuit side of the chip'], ['#dfe3e6', 'Solder'], ['#2a6a58', 'Package base']],
+        text: 'The good chip is turned over and joined to a base that spreads out its connections. A metal lid goes on top. It is ready for a circuit board.',
+        lensLearn: { energy: 'voltage' },
+        lenses: {
+          chemistry: 'The bumps are mostly tin with a little silver. They melt near 220 °C and join in one pass.',
+          energy: 'Power enters from below and heat leaves through the lid. A resin under the chip absorbs strain as the parts warm and expand.',
+          engineering: 'The chip’s contacts are too fine for a circuit board. The base spreads them out to larger solder balls.',
+        },
+      },
+    ],
     parts: [
-      { id: 'blade', name: 'Dicing blade', text: 'A diamond-edged wheel about as thin as a hair cuts between the chips.' },
-      { id: 'wafer', name: 'Finished wafer', text: 'Up to three months and around a thousand process steps in the making.' },
-      { id: 'die', name: 'Good chip (die)', text: 'It passed its test, so it is picked up and flipped with its solder bumps facing down.' },
-      { id: 'base', name: 'Package base', text: 'Spreads the chip’s tiny bumps out to larger solder balls.' },
-      { id: 'tape', name: 'Tape and frame', text: 'Holds every chip in place while the wafer is cut.' },
+      { id: 'speck', name: 'The speck from step 6', text: 'A few transistors and their first layer of wires. Everything around them on the wafer looks much the same.', learn: 'transistor', stages: [0, 1] },
+      { id: 'layers', name: 'More wiring layers', text: 'Each runs at right angles to the one below, and they get thicker toward the top. Three are drawn; real chips have 10 to 20 in all.', stages: [0, 1] },
+      { id: 'chip', name: 'The chip we follow', text: 'The blue chip from step 2, now finished. The speck was a tiny part of it.', stages: [1, 2] },
+      { id: 'wafer', name: 'Finished wafer', text: 'Up to three months and around a thousand process steps in the making.', stages: [1, 2, 3] },
+      { id: 'tape', name: 'Tape and frame', text: 'Holds every chip in place while the wafer is cut.', stages: [2, 3] },
+      { id: 'probe', name: 'Test needles', text: 'Touch each chip’s contacts, run it and record whether it works.', stages: [2] },
+      { id: 'bad', name: 'Failed chips', text: 'They did not pass, so they are left behind when the good ones are picked up.', stages: [2, 3] },
+      { id: 'blade', name: 'Dicing blade', text: 'A diamond-edged wheel about as thin as a hair cuts between the chips.', stages: [2] },
+      { id: 'die', name: 'Good chip (die)', text: 'The blue chip, turned over so that its solder bumps face down. Drawn enlarged.', stages: [3] },
+      { id: 'base', name: 'Package base', text: 'Spreads the chip’s tiny bumps out to larger solder balls.', stages: [3] },
+      { id: 'lid', name: 'Heat spreader', text: 'A metal lid that protects the chip and draws heat away. It sits tight against the chip; it is raised here so you can see in.', stages: [3] },
     ],
   },
 

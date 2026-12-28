@@ -44,6 +44,7 @@ Two claims were also softened because they could not be confirmed: diamond grit 
 | Resist is stripped with oxygen plasma; hard masks withstand etching better than resist | [2] [4] |
 | The gate shields the channel, so source and drain line up with it | [2] [3] |
 | Implanted atoms are activated by heating to about 1,000 °C for seconds | [2] |
+| Chips are tested on the wafer, then cut apart, then packaged | [4] |
 | Copper arrived in 1997 and is hard to etch because it does not form a gas easily | [2] |
 | Moving data can cost more energy than arithmetic: 5 pJ for a small on-chip read, 0.1 pJ for an add | [8] |
 | Flash keeps data for about ten years | [3] |
@@ -59,6 +60,7 @@ Two claims were also softened because they could not be confirmed: diamond grit 
 | About four silicon atoms in a row span a nanometre | 1 nm ÷ 0.235 nm, the distance between bonded atoms in a 0.543 nm cell |
 | One phosphorus per million atoms gives several million times more free electrons | 5×10²² × 10⁻⁶ = 5×10¹⁶ per cm³, against 9.65×10⁹ in pure silicon [2] |
 | Copper has about 40% less resistance than aluminium | 1.68 against 2.65 µΩ·cm is 37% less, for the pure metals |
+| The speck in steps 3 to 7 is about 150 nm across, 2 million times narrower than the wafer | Five fins at 30 nm spacing (a 7 nm chip [3]) = 150 nm; 300 mm ÷ 150 nm = 2 million |
 | Many kilometres of wire in a chip | One fully used layer, 1 cm² at 40 nm spacing, holds 2.5 km |
 | Tens of thousands of electrons in a DRAM cell | 10 fF [5] × 0.5 to 1 V ≈ 30,000 to 60,000 |
 | Bare silicon reflects over 30% | Refractive index about 3.9 gives (2.9 ÷ 4.9)² ≈ 35% |
@@ -75,9 +77,9 @@ These match common teaching but had no reachable source. Check them before relyi
 - Developer is usually alkaline. [2] names one, TMAH, which is a strong base.
 - Fluorine etching glass, and carbon being added to the insulator between wires.
 
-## Simplified in steps 3 to 6
+## Simplified in steps 2 to 7
 
-These steps follow one small patch of silicon. To keep the story clear, the model leaves things out:
+Steps 3 to 6 follow one small patch of silicon. To keep the story clear, the model leaves things out:
 
 - The mask is tiny next to the wafer. In reality it is four times larger than the pattern it makes.
 - The light is shown covering the whole patch at once. Real machines scan it across.
@@ -86,6 +88,9 @@ These steps follow one small patch of silicon. To keep the story clear, the mode
 - In recent chips the ends of each fin are often regrown with the added atoms already inside, and the first gate is a placeholder that is swapped for metal later.
 - Real chips need boron-doped (p-type) ends too. Resist covers one kind while the other is treated.
 - Channels and holes in the wiring are cut in separate rounds, each with its own stencil.
+- Step 7 draws four wiring layers. Real chips have 10 to 20, and the top ones are far thicker than shown.
+- The wafer is drawn with about 90 large chips. Real wafers usually hold hundreds of smaller ones.
+- Solder bumps are added to the whole wafer before it is cut. Here they first appear when the chip is turned over.
 
 ## "Learn more" topics
 

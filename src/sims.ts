@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { B, glow, type Model } from './viewer';
+import { B, glow, type Model, type Piece } from './viewer';
 
 export const BLUE = 0x0f3ad6, RED = 0xc4290c, BLUE_ON_DARK = 0x5c86ff, RED_ON_DARK = 0xff6a48, VIOLET = 0x8a5cf0, SUN = 0xf2a900,
-  TEAL = 0x0f9d9d, GREEN = 0x3fa34d, GAS = 0x9aa7ad, PINK = 0xb0487f, COPPER = 0xcf7440;
+  TEAL = 0x0f9d9d, GREEN = 0x3fa34d, GAS = 0x9aa7ad, PINK = 0xb0487f, COPPER = 0xcf7440, MARK = 0x1f55f5;
 
 export interface Sim {
   group: THREE.Group;
@@ -93,6 +93,48 @@ class Stages {
   grow(tag: string, k: number) {
     for (const p of this.m.tagged(tag)) { p.pivot.scale.y = Math.max(0.001, k); p.mesh.visible = k > 0.004; }
   }
+}
+
+/** The whole wafer, before and after the close-up. Written y-up: `B` is not ready while this module loads. */
+const HOME = new THREE.Vector3(0, 2.2, 0), ALOFT = new THREE.Vector3(0, 7.5, 0), SMALL = 0.5, CHIP = new THREE.Vector3(0, 2.3, 0.7), PITCH = 0.7, WAFER_R = 4.3;
+const FAILED = [[-3, 2], [2, 3], [4, -1], [-2, -4], [1, -3]];
+const ORIGIN = new THREE.Vector3();
+/** Progress through the part of a stage between a and b, eased. */
+const span = (k: number, a: number, b: number) => smooth(clamp((k - a) / (b - a), 0, 1));
+
+/** Move and scale pieces together, as if `anchor` were picked up and put down at `to`. */
+function carry(m: Model, pieces: Piece[], anchor: THREE.Vector3, to: THREE.Vector3, size: number) {
+  for (const p of pieces) {
+    p.pivot.position.copy(p.origin).addScaledVector(p.explode, m.apart).sub(anchor).multiplyScalar(size).add(to);
+    p.pivot.scale.setScalar(Math.max(size, 0.0001));
+  }
+}
+
+/** See-through sides joining a chip on the wafer to the enlarged speck, like the lines around a magnified inset. */
+function magnifier(group: THREE.Group) {
+  const at = new THREE.BufferAttribute(new Float32Array(24), 3);
+  const sides = new THREE.BufferGeometry().setAttribute('position', at), edges = new THREE.BufferGeometry().setAttribute('position', at);
+  sides.setIndex([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+  edges.setIndex([0, 4, 1, 5, 2, 6, 3, 7]);
+  const fill = new THREE.MeshBasicMaterial({ color: MARK, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false });
+  const line = new THREE.LineBasicMaterial({ color: MARK, transparent: true, opacity: 0.75, depthTest: false });
+  const parts = [new THREE.Mesh(sides, fill), new THREE.LineSegments(edges, line)];
+  for (const p of parts) { p.frustumCulled = false; p.renderOrder = 6; group.add(p); }
+  return {
+    /** From a chip of half-width `half` to the top of the speck: [x0, x1, y0, y1, z] in Blender's axes, scaled and shifted. */
+    set(on: boolean, chip: THREE.Vector3, half: number, top: [number, number, number, number, number], to: THREE.Vector3, size: number) {
+      for (const p of parts) p.visible = on;
+      if (!on) return;
+      const [x0, x1, y0, y1, z] = top;
+      [[-1, -1, x0, y0], [1, -1, x1, y0], [1, 1, x1, y1], [-1, 1, x0, y1]].forEach(([i, j, x, y], n) => {
+        at.setXYZ(n, chip.x + i * half, chip.y, chip.z - j * half);
+        v.copy(B(x, y, z)).multiplyScalar(size).add(to);
+        at.setXYZ(n + 4, v.x, v.y, v.z);
+      });
+      at.needsUpdate = true;
+    },
+    dark(on: boolean) { fill.color.set(on ? BLUE_ON_DARK : MARK); line.color.set(on ? BLUE_ON_DARK : MARK); },
+  };
 }
 
 /* ---------- Energy diagrams ---------- */
@@ -228,6 +270,45 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
   grow(m) {
     const group = base(m);
     return { group, set() {}, tick(dt) { for (const p of m.tagged('spin')) p.mesh.parent!.rotation.y += dt * 0.5; } };
+  },
+
+  slice(m) {
+    const group = base(m), run = new Stages(m, [7, 5, 6]);
+    const of = (...ids: string[]) => m.pieces.filter((p) => ids.includes(p.part));
+    const block = of('ingot', 'blanks', 'saw'), blanks = m.tagged('blank'), saw = m.tagged('saw'), pads = m.tagged('pad');
+    const wafer = [...m.tagged('disc'), ...m.tagged('sites')], face = of('wafer')[0], speck = m.tagged('speck'), chip = of('chip')[0];
+    const lens = magnifier(group), blue = color(MARK);
+    const at = new THREE.Vector3(), chipAt = new THREE.Vector3(), to = new THREE.Vector3();
+    const show = (list: Piece[], on: boolean) => { for (const p of list) p.mesh.visible = on; };
+    return {
+      group,
+      set(x) { run.set(x); },
+      tick(dt, t) {
+        run.tick(dt);
+        const cut = run.k(0), polish = run.k(1), zoom = run.k(2);
+        show(block, run.stage === 0);
+        show(wafer, run.stage > 0);
+        show(pads, run.stage === 1);
+        for (const p of saw) p.pivot.position.copy(p.origin).addScaledVector(p.explode, m.apart).setY(p.origin.y + p.explode.y * m.apart - 5 * span(cut, 0, 0.7));
+        blanks.forEach((p, i) => { p.pivot.position.x = p.origin.x + p.explode.x * m.apart + (i + 1) * 0.26 * span(cut, 0.72, 1); });
+        face.mat.roughness = lerp(0.7, 0.12, polish);
+        for (const p of pads) {
+          p.pivot.position.set(2.3 * Math.cos(t), p.origin.y, 2.3 * Math.sin(t));
+          p.pivot.rotation.y += dt * 4;
+        }
+        // The wafer backs away while the speck grows out of the marked chip and fills the view.
+        const sites = span(zoom, 0, 0.12), away = span(zoom, 0.25, 0.7), near = span(zoom, 0.35, 0.95), size = lerp(1, SMALL, away);
+        carry(m, wafer, HOME, at.lerpVectors(HOME, ALOFT, away), size);
+        for (const p of m.tagged('sites')) p.mesh.visible = run.stage === 2 && sites > 0.02;
+        glow(chip, blue, 0.35 + 0.3 * Math.sin(t * 4));
+        chipAt.copy(CHIP).sub(HOME).multiplyScalar(size).add(at);
+        carry(m, speck, ORIGIN, to.lerpVectors(chipAt, ORIGIN, near), near);
+        show(speck, near > 0.01);
+        lens.set(near > 0.01, chipAt, PITCH * 0.5 * size, [-4.5, 4.5, -2.8, 2.8, TOP], to, near);
+      },
+      dark: lens.dark,
+      readout: () => [['Sawing', 'Cut into wafers'], ['Polishing', 'Mirror smooth'], ['Zooming in on one chip', 'About 2 million times closer']][run.stage][run.busy ? 0 : 1],
+    };
   },
 
   print(m) {
@@ -394,6 +475,105 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
         ions.tick(dt, t); metal.tick(dt, t);
       },
       readout: () => [['Covering', 'Transistors buried'], ['Cutting channels', 'Channels and holes open'], ['Filling with metal', 'Full, and joined on top'], ['Grinding flat', 'Separate wires']][run.stage][run.busy ? 0 : 1],
+    };
+  },
+
+  pack(m) {
+    const group = base(m), run = new Stages(m, [6, 8, 11, 7]);
+    const of = (id: string) => m.pieces.filter((p) => p.part === id);
+    const speck = [...of('speck'), ...of('layers')], levels = [0, 1, 2].map((i) => m.tagged(`layer${i}`));
+    const mark = of('chip'), bad = m.tagged('bad'), wafer = [...m.tagged('disc'), ...bad, ...mark];
+    const tape = of('tape'), probe = of('probe'), blade = of('blade'), carrier = of('base'), die = of('die'), lid = of('lid');
+    const lens = magnifier(group), blue = color(MARK), fine = bad[0].mat.color.clone(), dead = color('#2a3033');
+    const at = new THREE.Vector3(), chipAt = new THREE.Vector3(), to = new THREE.Vector3(), low = B(0, 0, 0);
+    const show = (list: Piece[], on: boolean) => { for (const p of list) p.mesh.visible = on; };
+
+    // Every whole chip, row by row and back again, as a tester would visit them.
+    const n = 6, tour: [number, number][] = [];
+    for (let j = n; j >= -n; j--) {
+      const row: [number, number][] = [];
+      for (let i = -n; i <= n; i++) if (Math.hypot((Math.abs(i) + 0.5) * PITCH, (Math.abs(j) + 0.5) * PITCH) < WAFER_R * 0.97) row.push([i, j]);
+      tour.push(...(tour.length && tour[tour.length - 1][0] > 0 ? row.reverse() : row));
+    }
+    const turnOf = FAILED.map(([i, j]) => tour.findIndex(([a, b]) => a === i && b === j));
+
+    // Saw cuts: first every line one way, then every line the other way.
+    const lines = Array.from({ length: 12 }, (_, i) => (i - 5.5) * PITCH);
+    const cuts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x14231f, roughness: 0.9 }), lines.length * 2);
+    cuts.frustumCulled = false;
+    group.add(cuts);
+    const reach = (c: number) => Math.sqrt(Math.max(0, WAFER_R ** 2 - c ** 2));
+
+    return {
+      group,
+      set(x) { run.set(x); },
+      tick(dt, t) {
+        run.tick(dt);
+        const stack = run.k(0), out = run.k(1), work = run.k(2), join = run.k(3);
+
+        // Step back in two moves, pausing with speck and wafer both in view.
+        const half = span(out, 0, 0.25), gone = span(out, 0.6, 0.95), size = lerp(1, 0.5, half) * (1 - gone);
+        const lift = span(join, 0, 0.25), wide = (run.stage < 3 ? lerp(SMALL * half, 1, gone) : lerp(1, SMALL, lift));
+        at.lerpVectors(ALOFT, HOME, run.stage < 3 ? gone : 1 - lift);
+        carry(m, [...wafer, ...tape], HOME, at, wide);
+        chipAt.copy(CHIP).sub(HOME).multiplyScalar(wide).add(at);
+        show(wafer, run.stage > 0 && wide > 0.01);
+        show(tape, run.stage > 1);
+        show(mark, run.stage > 0 && join < 0.25);
+        glow(mark[0], blue, run.stage === 1 ? 0.35 + 0.3 * Math.sin(t * 4) : 0.2);
+
+        carry(m, speck, ORIGIN, to.lerpVectors(low, chipAt, gone), size);
+        show(speck, run.stage < 2 && size > 0.01);
+        levels.forEach((list, i) => {
+          const k = span(stack, 0.08 + i * 0.3, 0.34 + i * 0.3);
+          for (const p of list) { p.pivot.scale.y *= Math.max(k, 0.001); p.mesh.visible &&= k > 0.004; }
+        });
+        lens.set(run.stage === 1 && half > 0.3 && size > 0.01, chipAt, PITCH * 0.5 * wide, [-4.5, 2.8, -1.5, 2.8, 8.4], to, size);
+
+        // Test, then cut.
+        show(probe, run.stage === 2); show(blade, run.stage === 2);
+        const test = clamp((work - 0.04) / 0.4, 0, 1), visit = Math.min(tour.length - 1, Math.floor(test * tour.length)), [i, j] = tour[visit];
+        const parked = Math.max(1 - span(work, 0, 0.04), span(work, 0.44, 0.52));
+        for (const p of probe) p.pivot.position.lerp(v.copy(B(lerp(i * PITCH, -4, parked), lerp(j * PITCH, 2, parked), 2.3 + parked * 3.5)), work < 0.02 ? 1 : 1 - Math.exp(-dt * 30));
+        bad.forEach((p, q) => p.mat.color.copy(fine).lerp(dead, run.stage > 2 || (run.stage === 2 && visit >= turnOf[q]) ? 1 : 0));
+        const saw = clamp((work - 0.52) / 0.44, 0, 1) * lines.length * 2, now = Math.min(lines.length * 2 - 1, Math.floor(saw)), across = now >= lines.length;
+        const c = lines[now % lines.length], r = reach(c), y = lerp(r, -r, saw - now), idle = Math.max(1 - span(work, 0.46, 0.52), span(work, 0.96, 1));
+        for (const p of blade) {
+          p.pivot.position.copy(B(lerp(across ? -y : c, 3.4, idle), lerp(across ? c : y, 1.5, idle), 2.3 + idle * 2.4));
+          p.pivot.rotation.set(0, across ? Math.PI / 2 : 0, 0);
+        }
+        cuts.visible = run.stage > 1;
+        for (let q = 0; q < lines.length * 2; q++) {
+          const d = lines[q % lines.length], e = reach(d), part = run.stage > 2 ? 1 : clamp(saw - q, 0, 1), len = Math.max(0.0001, 2 * e * part), mid = q < lines.length ? e - len / 2 : -e + len / 2;
+          const local = q < lines.length ? B(d, mid, 0.075) : B(mid, d, 0.075);
+          v.copy(local).multiplyScalar(wide).add(at);
+          mtx.makeScale((q < lines.length ? 0.05 : len) * wide, (part > 0 ? 0.05 : 0.0001) * wide, (q < lines.length ? len : 0.05) * wide).setPosition(v);
+          cuts.setMatrixAt(q, mtx);
+        }
+        cuts.instanceMatrix.needsUpdate = true;
+
+        // The marked chip leaves the wafer, turns over and lands on its base.
+        const fly = span(join, 0.25, 0.65), flip = span(join, 0.38, 0.62), arrive = span(join, 0.05, 0.25);
+        show(carrier, run.stage === 3 && arrive > 0.01);
+        for (const p of carrier) p.pivot.scale.setScalar(Math.max(arrive, 0.001));
+        show(die, run.stage === 3 && join >= 0.25);
+        for (const p of die) {
+          p.pivot.position.copy(p.origin).addScaledVector(p.explode, m.apart);
+          p.pivot.position.lerpVectors(chipAt, p.pivot.position, fly).y += Math.sin(Math.PI * fly) * 0.6;
+          p.pivot.scale.setScalar(lerp((PITCH * wide) / 2.8, 1, fly));
+          p.pivot.rotation.x = Math.PI * (1 - flip);
+        }
+        show(lid, run.stage === 3 && arrive > 0.01);
+        for (const p of lid) {
+          p.pivot.position.copy(p.origin).addScaledVector(p.explode, m.apart).add(v.set(lerp(5.2, 0, span(join, 0.68, 0.95)), 0, 0));
+          p.pivot.scale.setScalar(Math.max(arrive, 0.001));
+        }
+      },
+      dark: lens.dark,
+      readout() {
+        if (run.stage === 2 && run.busy) return run.k() < 0.5 ? 'Testing every chip' : 'Sawing between chips';
+        return [['Adding layers', 'Wiring complete'], ['Zooming back out', 'Whole wafer in view'], ['', 'Tested and cut apart'], ['Turning over and joining', 'Ready for a circuit board']][run.stage][run.busy ? 0 : 1];
+      },
     };
   },
 

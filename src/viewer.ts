@@ -27,7 +27,7 @@ export interface Piece {
 export class Model {
   root = new THREE.Group();
   pieces: Piece[] = [];
-  markers = new Map<string, { at: THREE.Vector3; explode: THREE.Vector3 }>();
+  markers = new Map<string, { piece: Piece; local: THREE.Vector3 }>();
   sphere = new THREE.Sphere();
   sim?: Sim;
   apart = 0;
@@ -63,7 +63,7 @@ export class Model {
       const piece: Piece = { part: data.part, tag: data.tag, pivot, mesh, mat, origin, explode, opacity: mat.opacity, shown: 1 };
       mesh.userData.piece = piece;
       this.pieces.push(piece);
-      if (data.marker) this.markers.set(data.part, { at: B(...(data.marker as [number, number, number])), explode });
+      if (data.marker) this.markers.set(data.part, { piece, local: B(...(data.marker as [number, number, number])).sub(origin) });
     }
     if (stop.open) this.apart = this.apartTarget = 1;
     this.place(this.apart);
@@ -80,14 +80,17 @@ export class Model {
 
   measure() {
     const box = new THREE.Box3().setFromObject(this.root);
-    this.floor = box.min.y;
+    this.floor = this.stop.frame ? 0 : box.min.y;
+    // Stops that hand over to one another share a frame, so nothing jumps between them.
+    if (this.stop.frame) box.set(B(-4.5, 2.8, 0), B(4.5, -2.8, 8.4));
     box.max.y += this.stop.headroom ?? 0;
     box.getBoundingSphere(this.sphere);
   }
 
   marker(part: string, out: THREE.Vector3) {
     const m = this.markers.get(part);
-    return m ? out.copy(m.at).addScaledVector(m.explode, this.apart) : null;
+    // Follows a piece that moves or shrinks, but not its spin: the marker would circle out of sight.
+    return m ? out.copy(m.local).multiply(m.piece.pivot.scale).add(m.piece.pivot.position) : null;
   }
 
   dispose() {
