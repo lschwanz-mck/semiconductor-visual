@@ -1,6 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
-import { STOPS, TRACKS, type Stop, type Track } from './content';
+import { STOPS, TRACKS, story, type Stop, type Track } from './content';
+import { CONCEPTS, type Concept, type ConceptId } from './concepts';
 import { Viewer } from './viewer';
 
 declare const __OFFLINE__: boolean;
@@ -52,10 +53,15 @@ async function go(next: Stop, pick: string | null = null) {
   const move = !ready || stop.track !== 'zoom' || next.track !== 'zoom' ? 'cut' : b > a ? 'in' : 'out';
   stop = next;
   part = null;
+  // A process always starts from its beginning, so it follows on from the step before.
+  if (stop.stages) stop.control!.value = 0;
+  opened.clear();
   ready = false;
   pins.replaceChildren();
   tip.hidden = true;
+  $('recenter').hidden = true;
   drawNav();
+  drawHeadline();
   drawCard();
   drawControl();
   layout();
@@ -80,8 +86,12 @@ async function go(next: Stop, pick: string | null = null) {
 
 function choose(id: string | null) {
   if (!ready) return;
+  if (id !== part) opened.clear();
   part = id;
+  const seen = stop.parts.find((p) => p.id === id)?.stages;
+  if (seen && !seen.includes(stop.control!.value)) setStage(seen[0]);
   tip.hidden = true;
+  $('recenter').hidden = true;
   viewer.select(id);
   drawCard();
   writeAddress();
@@ -96,6 +106,15 @@ function stepPart(d: number) {
 function stepStop(d: number) {
   const list = inTrack(stop.track), next = list[list.indexOf(stop) + d];
   if (next) void go(next);
+}
+
+function setStage(i: number) {
+  stop.control!.value = i;
+  viewer.model?.sim?.set(i);
+  opened.clear();
+  if (part && stop.parts.find((p) => p.id === part)?.stages?.includes(i) === false) return choose(null), drawControl();
+  drawCard();
+  drawControl();
 }
 
 /* ---------- Drawing ---------- */
@@ -126,28 +145,71 @@ function drawNav() {
       ticks.append(t);
     }
   }
+  if (stop.track === 'make') {
+    // Mark the steps that look at one speck, so the jumps in scale before and after are no surprise.
+    const close = list.map((s, i) => (s.id === 'print' || s.id === 'wire' ? i / (list.length - 1) : -1)).filter((x) => x >= 0);
+    const band = el('div', { className: 'closeup', textContent: 'Zoomed in on one speck' });
+    band.style.setProperty('--from', String(close[0]));
+    band.style.setProperty('--to', String(close[1]));
+    ticks.append(band);
+  }
   const arrow = (d: number, label: string, sign: string) => el('button', { className: 'hop', ariaLabel: label, textContent: sign, disabled: !list[at + d], onclick: () => stepStop(d) });
   rail.replaceChildren(ticks, ...items,
     el('div', { className: 'compact' }, arrow(-1, 'Previous stop', '‹'),
       el('span', {}, el('b', { textContent: stop.name }), ` ${stop.size ?? `step ${at + 1}`}`), arrow(1, 'Next stop', '›')));
 }
 
+function drawHeadline() {
+  const t = TRACKS.find((x) => x.id === stop.track)!, list = inTrack(stop.track);
+  const box = $('headline');
+  box.querySelector('.where')!.textContent = `${t.headline}: ${t.unit} ${list.indexOf(stop) + 1} of ${list.length}`;
+  box.querySelector('h2')!.textContent = stop.intro.headline;
+  box.querySelector('.intro')!.textContent = stop.intro.text;
+}
+
+/** Topics the reader has open. They stay open while the same card is redrawn. */
+const opened = new Set<ConceptId>();
+
+function learnMore(id: ConceptId) {
+  const c: Concept = CONCEPTS[id];
+  const box = el('details', { className: 'learn', open: opened.has(id) }, el('summary', { textContent: `Learn more: ${c.topic}` }));
+  if (c.figure) box.append(el('div', { className: 'figure', innerHTML: c.figure }));
+  box.append(...c.text.map((t) => el('p', { textContent: t })));
+  box.addEventListener('toggle', () => {
+    if (box.open) { opened.add(id); box.scrollIntoView({ block: 'nearest' }); } else opened.delete(id);
+  });
+  return box;
+}
+
 function drawCard() {
   const p = stop.parts.find((x) => x.id === part);
   const i = p ? stop.parts.indexOf(p) : -1;
   const list = inTrack(stop.track), next = list[list.indexOf(stop) + 1];
-  const body: Node[] = [];
+  const body: Node[] = [], tale = story(stop);
   if (p) {
     body.push(
       el('button', { className: 'back', textContent: `‹ ${stop.title}`, onclick: () => choose(null) }),
       el('h1', { textContent: p.name }), el('p', { className: 'lead', textContent: p.text }));
+    if (p.learn) body.push(learnMore(p.learn));
     if (p.id === stop.portal && next) {
       body.push(el('button', { className: 'dive', textContent: `Zoom in to the ${next.name.toLowerCase()}`, onclick: () => void go(next) }));
     }
   } else {
     body.push(
-      el('p', { className: 'compare', textContent: stop.size ? `${stop.size}. ${stop.compare}` : stop.compare }),
-      el('h1', { textContent: stop.title }), el('p', { className: 'lead', textContent: stop.text }));
+      el('p', { className: stop.stages ? 'compare spare' : 'compare', textContent: stop.size ? `${stop.size}. ${stop.compare}` : stop.compare }),
+      el('h1', { textContent: stop.title }),
+      // On a phone there is no room above the model, so the introduction sits here instead.
+      ...(stop.stages && stop.control!.value > 0 ? [] : [el('p', { className: 'lead brief', textContent: stop.intro.text })]));
+    if (stop.stages) {
+      const at = stop.control!.value, stage = stop.stages[at];
+      body.push(el('h2', { className: 'stage', textContent: `${at + 1}. ${stage.name}` }), el('p', { className: 'lead', textContent: stage.text }),
+        el('ul', { className: 'colours', ariaLabel: 'Colours in the model' }, ...stage.key.map(([hex, label]) => {
+          const dot = el('i');
+          dot.style.background = hex;
+          return el('li', {}, dot, label);
+        })));
+    } else body.push(el('p', { className: 'lead', textContent: tale.text }));
+    if (tale.learn) body.push(learnMore(tale.learn));
     const tabs = el('div', { className: 'tabs' });
     tabs.setAttribute('role', 'tablist');
     for (const [id, name] of LENSES) {
@@ -156,10 +218,13 @@ function drawCard() {
       b.setAttribute('aria-selected', String(id === lens));
       tabs.append(b);
     }
-    const panel = el('div', { className: 'lens' }, el('p', { textContent: stop.lenses[lens] }));
+    const panel = el('div', { className: 'lens' }, el('p', { textContent: tale.lenses[lens] }));
     panel.setAttribute('role', 'tabpanel');
-    if (lens === 'energy') panel.prepend(el('div', { id: 'diagram' }));
+    if (lens === 'energy' && !stop.stages) panel.prepend(el('div', { id: 'diagram', className: 'figure' }));
+    const more = tale.lensLearn?.[lens];
+    if (more && more !== tale.learn) panel.append(learnMore(more));
     body.push(tabs, panel);
+    if (stop.track === 'make' && !stop.stages && next) body.push(el('button', { className: 'dive', textContent: `Step ${list.indexOf(next) + 1}: ${next.name} ›`, onclick: () => void go(next) }));
   }
   card.replaceChildren(
     el('div', { className: 'body' }, ...body),
@@ -174,7 +239,9 @@ function drawCard() {
 function drawControl() {
   const c = stop.control;
   control.hidden = !c;
+  $('key').hidden = !!stop.stages;
   if (!c) return control.replaceChildren();
+  if (stop.stages) return drawStages(stop.stages.map((x) => x.name), c.value);
   const set = (x: number) => { c.value = x; viewer.model?.sim?.set(x); drawState(); };
   const out = el('output', { id: 'readout' });
   if (c.range) {
@@ -195,6 +262,30 @@ function drawControl() {
     });
     control.replaceChildren(el('div', { className: 'row' }, el('span', { className: 'label', textContent: c.label }), out), group);
   }
+}
+
+/** Numbered stages, with one button that leads through them and on to the next step. */
+function drawStages(list: string[], at: number) {
+  const focus = control.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.act : null;
+  const group = el('div', { className: 'choices' });
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Stage');
+  list.forEach((name, i) => {
+    const b = el('button', { textContent: name, title: i === at ? 'Play again' : '', onclick: () => setStage(i) });
+    b.dataset.act = name;
+    b.setAttribute('aria-pressed', String(i === at));
+    group.append(b);
+  });
+  const track = inTrack(stop.track), after = track[track.indexOf(stop) + 1], last = at === list.length - 1;
+  const use = TRACKS[TRACKS.findIndex((t) => t.id === stop.track) + 1];
+  const [label, onward] = after ? [`Step ${track.indexOf(after) + 1}: ${after.name} ›`, after] : [`${use.name} ›`, inTrack(use.id)[0]];
+  const next = el('button', { className: 'next', textContent: last ? label : 'Next ›', onclick: () => (last ? void go(onward) : setStage(at + 1)) });
+  next.dataset.act = 'next';
+  control.replaceChildren(
+    el('div', { className: 'row' }, el('span', { className: 'label', textContent: `Stage ${at + 1} of ${list.length}` }), el('output', { id: 'readout' })),
+    el('div', { className: 'flow' }, group, next));
+  if (focus) control.querySelector<HTMLElement>(`[data-act="${focus}"]`)?.focus();
+  drawState();
 }
 
 /** Refresh the text and diagram that follow the simulation. */
@@ -243,8 +334,9 @@ function layout() {
   const w = innerWidth, h = innerHeight;
   const c = card.getBoundingClientRect(), r = rail.getBoundingClientRect(), k = control.hidden ? null : control.getBoundingClientRect();
   const head = document.querySelector('header')!.getBoundingClientRect().bottom;
+  const top = $('headline').hidden ? head : $('headline').getBoundingClientRect().bottom;
   viewer.free = w > 820
-    ? { left: r.right, right: w - c.left, top: head, bottom: k ? h - k.top : 40 }
+    ? { left: r.right, right: w - c.left, top, bottom: k ? h - k.top : 40 }
     : { left: 0, right: 0, top: k ? k.bottom : r.bottom, bottom: h - c.top };
   viewer.resize();
 }
@@ -273,6 +365,41 @@ $('names').onclick = () => {
   pins.classList.toggle('named', names);
 };
 
+/* The theme is kept for good. A hidden overview is kept only for this tab, so every new visit starts with it on.
+   Storage can be blocked, so failures are ignored. */
+const saved = (store: () => Storage) => ({
+  get: (key: string) => { try { return store().getItem(key); } catch { return null; } },
+  set: (key: string, value: string) => { try { store().setItem(key, value); } catch { /* not saved */ } },
+});
+const always = saved(() => localStorage), visit = saved(() => sessionStorage);
+
+function setAbout(on: boolean) {
+  $('headline').hidden = !on;
+  $('about').setAttribute('aria-pressed', String(on));
+  $('hint').classList.toggle('away', on);
+  if (!ready) return;
+  layout();
+  if (!part) viewer.reset();
+}
+const toggleAbout = () => { const on = !!$('headline').hidden; setAbout(on); visit.set('overview', on ? 'on' : 'off'); };
+$('about').onclick = toggleAbout;
+$('unabout').onclick = () => { toggleAbout(); $('about').focus(); };
+
+function setDark(on: boolean) {
+  document.documentElement.dataset.theme = on ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]')!.setAttribute('content', on ? '#161e1c' : '#e6ebe9');
+  $('theme').setAttribute('aria-pressed', String(on));
+  viewer.setDark(on);
+}
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const toggleDark = () => { setDark(!isDark()); always.set('theme', isDark() ? 'dark' : 'light'); };
+$('theme').onclick = toggleDark;
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!always.get('theme')) setDark(e.matches); });
+
+viewer.onMoved = () => { $('recenter').hidden = false; };
+const recenter = () => { $('recenter').hidden = true; if (part) choose(null); else viewer.reset(); };
+$('recenter').onclick = recenter;
+
 const sheet = $('sheet'), more = $('more');
 const toggleSheet = (on: boolean) => { sheet.hidden = !on; more.setAttribute('aria-expanded', String(on)); };
 if (__OFFLINE__) {
@@ -298,6 +425,7 @@ addEventListener('keydown', (e) => {
   const act: Record<string, () => void> = {
     ArrowRight: () => stepPart(1), ArrowLeft: () => stepPart(-1),
     ArrowDown: () => stepStop(1), ArrowUp: () => stepStop(-1),
+    d: toggleDark, o: toggleAbout, r: recenter,
     Escape: () => (sheet.hidden ? choose(null) : toggleSheet(false)),
   };
   if (act[e.key]) { e.preventDefault(); act[e.key](); }
@@ -308,4 +436,6 @@ $('view').addEventListener('pointerdown', () => { $('hint').hidden = true; }, { 
 
 const [first, firstPart] = readAddress();
 stop = first;
+setDark(isDark());
+setAbout(visit.get('overview') !== 'off');
 void document.fonts.ready.then(() => go(first, firstPart));

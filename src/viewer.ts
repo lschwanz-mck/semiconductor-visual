@@ -27,7 +27,7 @@ export interface Piece {
 export class Model {
   root = new THREE.Group();
   pieces: Piece[] = [];
-  markers = new Map<string, { at: THREE.Vector3; explode: THREE.Vector3 }>();
+  markers = new Map<string, { piece: Piece; local: THREE.Vector3 }>();
   sphere = new THREE.Sphere();
   sim?: Sim;
   apart = 0;
@@ -63,7 +63,7 @@ export class Model {
       const piece: Piece = { part: data.part, tag: data.tag, pivot, mesh, mat, origin, explode, opacity: mat.opacity, shown: 1 };
       mesh.userData.piece = piece;
       this.pieces.push(piece);
-      if (data.marker) this.markers.set(data.part, { at: B(...(data.marker as [number, number, number])), explode });
+      if (data.marker) this.markers.set(data.part, { piece, local: B(...(data.marker as [number, number, number])).sub(origin) });
     }
     if (stop.open) this.apart = this.apartTarget = 1;
     this.place(this.apart);
@@ -80,14 +80,17 @@ export class Model {
 
   measure() {
     const box = new THREE.Box3().setFromObject(this.root);
-    this.floor = box.min.y;
+    this.floor = this.stop.frame ? 0 : box.min.y;
+    // Stops that hand over to one another share a frame, so nothing jumps between them.
+    if (this.stop.frame) box.set(B(-4.5, 2.8, 0), B(4.5, -2.8, 8.4));
     box.max.y += this.stop.headroom ?? 0;
     box.getBoundingSphere(this.sphere);
   }
 
   marker(part: string, out: THREE.Vector3) {
     const m = this.markers.get(part);
-    return m ? out.copy(m.at).addScaledVector(m.explode, this.apart) : null;
+    // Follows a piece that moves or shrinks, but not its spin: the marker would circle out of sight.
+    return m ? out.copy(m.local).multiply(m.piece.pivot.scale).add(m.piece.pivot.position) : null;
   }
 
   dispose() {
@@ -112,6 +115,9 @@ export class Viewer {
   onPick: (part: string | null) => void = () => {};
   onHover: (part: string | null, x: number, y: number) => void = () => {};
   onFrame: () => void = () => {};
+  /** Called when the user turns or zooms the model by hand. */
+  onMoved: () => void = () => {};
+  dark = false;
   /** Screen area not covered by panels, in pixels. */
   free = { left: 0, right: 0, top: 0, bottom: 0 };
 
@@ -121,6 +127,7 @@ export class Viewer {
   private ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.16 }));
   private tweens = new Set<Tween>();
   private ray = new THREE.Raycaster();
+  private turning = false;
   private clock = 0;
   private ticket = 0;
 
@@ -142,7 +149,14 @@ export class Viewer {
 
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.94, zoomSpeed: 0.8 });
-    this.controls.addEventListener('start', () => this.stopTweens());
+    this.controls.addEventListener('start', () => {
+      this.stopTweens();
+      this.turning = true;
+    });
+    this.controls.addEventListener('change', () => {
+      if (this.turning) { this.turning = false; this.onMoved(); }
+    });
+    this.controls.addEventListener('end', () => { this.turning = false; });
 
     let down = { x: 0, y: 0 };
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
@@ -228,6 +242,7 @@ export class Viewer {
     this.selected = this.hovered = null;
     const model = (this.model = new Model(stop, gltf.scene));
     this.scene.add(model.root);
+    this.paint();
     this.light();
 
     const { target, dist, dir } = this.home(stop);
@@ -254,6 +269,19 @@ export class Viewer {
     this.ground.position.y = this.model!.floor - 0.02;
     // At atomic scale there is no table to cast a shadow on.
     this.ground.visible = !['crystal', 'atom'].includes(this.model!.stop.id);
+  }
+
+  setDark(dark: boolean) {
+    this.dark = dark;
+    this.paint();
+  }
+
+  /** Adjust the few things that depend on the page behind the model. */
+  private paint() {
+    (this.ground.material as THREE.ShadowMaterial).opacity = this.dark ? 0.42 : 0.16;
+    this.scene.environmentIntensity = this.dark ? 0.9 : 0.8;
+    for (const p of this.model?.pieces ?? []) if (p.part === 'cell') p.mat.color.set(this.dark ? '#dfe9e5' : '#1b2a27');
+    this.model?.sim?.dark?.(this.dark);
   }
 
   /** Return to the opening view. */
@@ -300,10 +328,10 @@ export class Viewer {
     this.reset();
   }
 
-  /** Project a part's marker to CSS pixels. */
+  /** Project a part's marker to CSS pixels. Parts that are not on screen yet have none. */
   project(part: string) {
     const v = this.model?.marker(part, new THREE.Vector3());
-    if (!v) return null;
+    if (!v || !this.model!.pieces.some((p) => p.part === part && p.mesh.visible)) return null;
     v.project(this.camera);
     return v.z > 1 ? null : { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight };
   }

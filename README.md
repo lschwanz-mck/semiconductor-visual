@@ -6,7 +6,7 @@ An interactive 3D guide to semiconductors, for learning and teaching. Turn each 
 - **Make a chip**: grow, slice, print, etch, dope, wire, package
 - **Put it to use**: diode, logic, memory, storage, LED, solar cell, power transistor
 
-Each stop has a short chemistry, energy and engineering note. Many have a control to try, such as gate voltage or dopant.
+Each stop has a short chemistry, energy and engineering note. Many have a control to try, such as gate voltage or dopant. Making a chip starts with a whole wafer, zooms in on one speck of it for steps 3 to 6, then zooms back out. The notes change with each stage.
 
 **Site:** https://lschwanz-mck.github.io/semiconductor-visual/ (after the one-time setup below)
 
@@ -19,7 +19,9 @@ Each stop has a short chemistry, energy and engineering note. Many have a contro
 
 The address bar always points to the current view, so a link such as `#zoom/transistor/gate` opens that part.
 
-Keys: `←` `→` change part, `↑` `↓` change stop, `Esc` goes back.
+Keys: `←` `→` change part, `↑` `↓` change stop, `Esc` goes back, `O` overview, `D` dark mode, `R` reset view.
+
+The facts and their sources are listed in [`FACT_CHECK.md`](FACT_CHECK.md).
 
 ## Turn on hosting (once)
 
@@ -34,7 +36,7 @@ npm run build   # writes docs/, including the offline copy
 npm test        # opens every stop in both versions (needs Chrome)
 ```
 
-Text lives in `src/content.ts`. Models live in `blender/stops/`.
+Text lives in `src/content.ts`, and the "Learn more" topics in `src/concepts.ts`. Models live in `blender/stops/`.
 
 ### Blender through MCP
 
