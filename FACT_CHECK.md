@@ -36,7 +36,8 @@ Two claims were also softened because they could not be confirmed: diamond grit 
 | Fluorine plasma etching; ions give vertical walls | [2] |
 | More than ten copper layers, thin at the bottom and thick on top; 15 to 19 on recent chips | [4] [5] |
 | Copper: barrier layer, electroplating, polish back | [3] |
-| Around a thousand steps over about three months | [7] |
+| Around a thousand steps over about three months; more than 60 printing rounds on advanced chips | [7] |
+| A hair is roughly 70,000 nm wide | [3] |
 | Hafnium oxide gate insulators since 2007 | [3] |
 | Moving data can cost more energy than arithmetic: 5 pJ for a small on-chip read, 0.1 pJ for an add | [8] |
 | Flash keeps data for about ten years | [3] |
@@ -49,7 +50,7 @@ Two claims were also softened because they could not be confirmed: diamond grit 
 
 | Claim | Arithmetic |
 | --- | --- |
-| Photon energy 92 eV | 1,240 ÷ 13.5 nm |
+| About four silicon atoms in a row span a nanometre | 1 nm ÷ 0.235 nm, the distance between bonded atoms in a 0.543 nm cell |
 | One phosphorus per million atoms gives several million times more free electrons | 5×10²² × 10⁻⁶ = 5×10¹⁶ per cm³, against 9.65×10⁹ in pure silicon [2] |
 | Copper has about 40% less resistance than aluminium | 1.68 against 2.65 µΩ·cm is 37% less, for the pure metals |
 | Many kilometres of wire in a chip | One fully used layer, 1 cm² at 40 nm spacing, holds 2.5 km |
@@ -67,6 +68,14 @@ These match common teaching but had no reachable source. Check them before relyi
 - Copper replaced aluminium in the late 1990s. A 1997 paper is cited in [3], but I could not read it.
 - A finished crystal is about 2 m long.
 - Chlorine as an etch gas for silicon.
+
+## "Learn more" topics
+
+These explain textbook ideas in everyday terms, so they simplify. The main shortcuts:
+
+- The tap, bucket and desk comparisons show what a part does, not how the physics works.
+- Holes are described as gaps that electrons hop into. Physicists treat them as particles in their own right.
+- "Power is volts multiplied by amps" is exact for steady current, which is the case described.
 
 ## Sources
 

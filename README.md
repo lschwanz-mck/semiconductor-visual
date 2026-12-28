@@ -36,7 +36,7 @@ npm run build   # writes docs/, including the offline copy
 npm test        # opens every stop in both versions (needs Chrome)
 ```
 
-Text lives in `src/content.ts`. Models live in `blender/stops/`.
+Text lives in `src/content.ts`, and the "Learn more" topics in `src/concepts.ts`. Models live in `blender/stops/`.
 
 ### Blender through MCP
 

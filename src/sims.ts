@@ -157,7 +157,7 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
       },
       tick(dt, t) { electrons.tick(dt, t); holes.tick(dt, t); },
       dark(on) { electrons.paint(on ? BLUE_ON_DARK : BLUE); holes.paint(on ? RED_ON_DARK : RED); },
-      readout: () => ['Almost no free charge', 'Spare electron: n-type', 'Missing electron: p-type'][mode],
+      readout: () => ['Almost no free charge', 'Electrons to spare: n-type', 'Electrons missing: p-type'][mode],
       diagram() {
         return svg('Energy bands of silicon',
           `<rect class="zone" x="30" y="6" width="242" height="24"/><rect class="zone full" x="30" y="82" width="242" height="24"/>` +

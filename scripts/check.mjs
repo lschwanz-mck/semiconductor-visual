@@ -34,7 +34,8 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
   page.on('requestfailed', (r) => errors.push(`failed: ${r.url().slice(0, 100)}`));
   await page.goto(url);
   await loaded(page);
-  let stops = 0, parts = 0;
+  let stops = 0, parts = 0, topics = 0;
+  const intros = new Set();
   for (const track of ['Zoom in', 'Make a chip', 'Put it to use']) {
     if ((await page.textContent('#tracks [aria-current]')) !== track) await page.click(`#tracks >> text=${track}`);
     const names = await page.$$eval('#rail > button .name', (x) => x.map((n) => n.textContent));
@@ -45,8 +46,19 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
       await page.waitForFunction(() => [...document.querySelectorAll('#pins button')].every((p) => p.style.transform || p.style.visibility));
       const pins = await page.$$eval('#pins button', (x) => x.map((p) => ({ part: p.dataset.part, seen: p.style.visibility !== 'hidden' && !!p.style.transform })));
       for (const p of pins) assert.ok(p.seen, `${name}: marker "${p.part}" is missing from the model`);
+      intros.add(await page.textContent('#headline h2'));
+      const openTopics = async () => {
+        for (const d of await page.$$('.learn')) {
+          await d.$eval('summary', (x) => x.click());
+          assert.ok(await d.evaluate((x) => x.open && x.querySelector('p').textContent.length > 40), `${name}: empty topic`);
+          topics++;
+        }
+      };
+      for (const tab of ['Chemistry', 'Energy', 'Engineering']) await page.click(`[role=tab]:text-is("${tab}")`);
+      await openTopics();
       for (const p of pins) {
         await page.click('[aria-label="Next part"]');
+        await openTopics();
         assert.ok(page.url().endsWith(`/${p.part}`), `${name}: paging should reach ${p.part}`);
       }
       const dial = page.locator('#dial');
@@ -65,21 +77,15 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
   // Dive all the way from board to atom using only the "Zoom in to" buttons.
   await page.click('#tracks >> text=Zoom in');
   await loaded(page, 'Board');
-  for (const next of ['Package', 'Die', 'Wiring', 'Transistor', 'Crystal', 'Atom']) {
+  for (const next of ['Package', 'Chip', 'Wiring', 'Transistor', 'Crystal', 'Atom']) {
     while (!(await page.locator('.dive').count())) await page.click('[aria-label="Next part"]');
     await page.click('.dive');
     await loaded(page, next);
   }
   await page.keyboard.press('ArrowUp');
   await loaded(page, 'Crystal');
-  // Section headline, dark mode and reset view.
-  const seen = new Set();
-  for (const track of ['Make a chip', 'Put it to use', 'Zoom in']) {
-    await page.click(`#tracks >> text=${track}`);
-    await loaded(page);
-    seen.add(await page.textContent('#headline h2'));
-  }
-  assert.equal(seen.size, 3, 'each section has its own headline');
+  // Level introductions, dark mode and reset view.
+  assert.equal(intros.size, 21, 'each level has its own introduction');
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
   assert.equal(await theme(), 'light');
   await page.click('#unabout');
@@ -102,7 +108,7 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
   if (label === 'hosted') {
     for (const f of ['inside-a-chip.html', 'semiconductor-3d-models.zip']) assert.equal((await page.request.head(hosted + 'downloads/' + f)).status(), 200);
   } else assert.equal(await page.locator('#more').count(), 0);
-  console.log(`${label}: ${stops} stops, ${parts} parts, no errors`);
+  console.log(`${label}: ${stops} stops, ${parts} parts, ${topics} topics opened, no errors`);
   await context.close();
 }
 await browser.close();

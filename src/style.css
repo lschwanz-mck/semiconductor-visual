@@ -69,10 +69,11 @@ header > * { pointer-events: auto; }
 #sheet b { font-weight: 600; display: block; }
 #sheet span { font-size: 14px; font-weight: 400; color: var(--soft); }
 
-/* Section headline */
+/* Level introduction */
 #headline { position: fixed; top: 80px; left: 214px; right: 392px; max-width: 680px; margin: 0 auto; padding: 0 40px; text-align: center; pointer-events: none; }
 #headline h2 { font-size: 25px; line-height: 1.15; font-weight: 700; font-stretch: 112%; letter-spacing: -.01em; }
-#headline p { max-width: 600px; margin: 7px auto 0; font-size: 15px; color: var(--soft); text-wrap: balance; }
+#headline .where { font-size: 14px; color: var(--soft); margin-bottom: 3px; }
+#headline .intro { max-width: 600px; margin: 7px auto 0; font-size: 15px; color: var(--soft); text-wrap: balance; }
 #headline button { position: absolute; top: -6px; right: 0; width: 36px; height: 36px; font-size: 22px; line-height: 1; border-radius: 6px; color: var(--soft); pointer-events: auto; }
 #headline button:hover { background: rgb(var(--tone) / .08); color: var(--ink); }
 #theme { width: 38px; padding: 0 !important; display: grid; place-items: center; }
@@ -125,18 +126,33 @@ h1 { font-size: 27px; line-height: 1.12; font-weight: 700; font-stretch: 112%; l
 .pager button, .hop { width: 44px; height: 40px; font-size: 24px; line-height: 1; border-radius: 6px; color: var(--ink); }
 .pager button:hover, .hop:hover { background: rgb(var(--tone) / .06); }
 
-#diagram svg { display: block; width: 100%; margin-bottom: 10px; }
-#diagram text { font-size: 12.5px; fill: var(--ink); }
-#diagram .band { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
-#diagram .thin { stroke-width: 1.5; }
-#diagram .gap { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 3 4; }
-#diagram .level { stroke-width: 2.5; stroke-dasharray: 6 4; }
-#diagram .n { stroke: var(--blue); }
-#diagram .p { stroke: var(--red); }
-#diagram .e { fill: var(--blue); }
-#diagram .h { fill: var(--sheet); stroke: var(--red); stroke-width: 2; }
-#diagram .zone { fill: rgb(var(--tone) / .08); }
-#diagram .full { fill: rgb(var(--tone) / .18); }
+.figure svg { display: block; width: 100%; margin-bottom: 10px; }
+.figure text { font-size: 12.5px; fill: var(--ink); }
+.figure .band { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.figure .thin { stroke-width: 1.5; }
+.figure .gap { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.figure .level { stroke-width: 2.5; stroke-dasharray: 6 4; }
+.figure .n { stroke: var(--blue); }
+.figure .p { stroke: var(--red); }
+.figure .e { fill: var(--blue); }
+.figure .h { fill: var(--sheet); stroke: var(--red); stroke-width: 2; }
+.figure .zone { fill: rgb(var(--tone) / .08); }
+.figure .full { fill: rgb(var(--tone) / .18); }
+
+.brief { display: none; }
+
+/* Learn more */
+.learn { margin-top: 12px; font-size: 15px; }
+.learn summary { display: inline-block; padding: 3px 0; list-style: none; cursor: pointer; font-weight: 600; color: var(--blue); }
+.learn summary::-webkit-details-marker { display: none; }
+.learn summary::after { content: '+'; display: inline-block; width: 1em; margin-left: 5px; text-align: center; }
+.learn[open] summary::after { content: '−'; }
+.learn summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.learn p, .learn .figure { margin-top: 8px; }
+.learn[open] { padding-bottom: 4px; }
+.figure .atom { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.5; }
+.figure .atom.n { stroke: var(--blue); stroke-width: 2.5; }
+.figure .atom.p { stroke: var(--red); stroke-width: 2.5; }
 
 /* Control */
 #control {
@@ -192,9 +208,8 @@ body:has(#control:not([hidden])) #hint.away { display: none; }
   :root { --gap: 14px; }
   .brand { display: none; }
   .tools { justify-self: stretch; justify-content: space-between; gap: 0; }
-  #headline { max-width: none; margin: 0; left: 10px; right: 10px; top: 140px; z-index: 4; padding: 16px 46px 18px 18px; text-align: left; background: var(--sheet); border-radius: 12px; box-shadow: 0 12px 36px var(--shade); pointer-events: auto; }
-  #headline h2 { font-size: 20px; }
-  #headline button { top: 6px; right: 6px; }
+  #headline, #about { display: none; }
+  .brief { display: block; }
   #recenter { bottom: calc(38dvh + 10px); }
   header { grid-template-columns: 1fr; padding: 10px var(--gap) 0; row-gap: 2px; }
   .tools > button, .menu > button { padding: 9px 10px; font-size: 14px; }
@@ -207,7 +222,7 @@ body:has(#control:not([hidden])) #hint.away { display: none; }
   .hop:disabled { opacity: .25; }
   #card { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; height: 38dvh; max-height: none; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .body { padding: 16px 18px 12px; flex: 1; }
-  #diagram svg { max-height: 96px; }
+  .figure svg { max-height: 96px; }
   h1 { font-size: 23px; }
   .lead { font-size: 16px; margin-top: 6px; }
   .tabs { margin-top: 12px; }

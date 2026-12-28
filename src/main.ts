@@ -1,6 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import { STOPS, TRACKS, type Stop, type Track } from './content';
+import { CONCEPTS, type Concept, type ConceptId } from './concepts';
 import { Viewer } from './viewer';
 
 declare const __OFFLINE__: boolean;
@@ -52,6 +53,7 @@ async function go(next: Stop, pick: string | null = null) {
   const move = !ready || stop.track !== 'zoom' || next.track !== 'zoom' ? 'cut' : b > a ? 'in' : 'out';
   stop = next;
   part = null;
+  opened.clear();
   ready = false;
   pins.replaceChildren();
   tip.hidden = true;
@@ -82,6 +84,7 @@ async function go(next: Stop, pick: string | null = null) {
 
 function choose(id: string | null) {
   if (!ready) return;
+  if (id !== part) opened.clear();
   part = id;
   tip.hidden = true;
   $('recenter').hidden = true;
@@ -136,9 +139,25 @@ function drawNav() {
 }
 
 function drawHeadline() {
-  const t = TRACKS.find((x) => x.id === stop.track)!;
-  $('headline').querySelector('h2')!.textContent = t.headline;
-  $('headline').querySelector('p')!.textContent = t.about;
+  const t = TRACKS.find((x) => x.id === stop.track)!, list = inTrack(stop.track);
+  const box = $('headline');
+  box.querySelector('.where')!.textContent = `${t.headline}: ${t.unit} ${list.indexOf(stop) + 1} of ${list.length}`;
+  box.querySelector('h2')!.textContent = stop.intro.headline;
+  box.querySelector('.intro')!.textContent = stop.intro.text;
+}
+
+/** Topics the reader has open. They stay open while the same card is redrawn. */
+const opened = new Set<ConceptId>();
+
+function learnMore(id: ConceptId) {
+  const c: Concept = CONCEPTS[id];
+  const box = el('details', { className: 'learn', open: opened.has(id) }, el('summary', { textContent: `Learn more: ${c.topic}` }));
+  if (c.figure) box.append(el('div', { className: 'figure', innerHTML: c.figure }));
+  box.append(...c.text.map((t) => el('p', { textContent: t })));
+  box.addEventListener('toggle', () => {
+    if (box.open) { opened.add(id); box.scrollIntoView({ block: 'nearest' }); } else opened.delete(id);
+  });
+  return box;
 }
 
 function drawCard() {
@@ -150,13 +169,17 @@ function drawCard() {
     body.push(
       el('button', { className: 'back', textContent: `‹ ${stop.title}`, onclick: () => choose(null) }),
       el('h1', { textContent: p.name }), el('p', { className: 'lead', textContent: p.text }));
+    if (p.learn) body.push(learnMore(p.learn));
     if (p.id === stop.portal && next) {
       body.push(el('button', { className: 'dive', textContent: `Zoom in to the ${next.name.toLowerCase()}`, onclick: () => void go(next) }));
     }
   } else {
     body.push(
       el('p', { className: 'compare', textContent: stop.size ? `${stop.size}. ${stop.compare}` : stop.compare }),
-      el('h1', { textContent: stop.title }), el('p', { className: 'lead', textContent: stop.text }));
+      el('h1', { textContent: stop.title }),
+      // On a phone there is no room above the model, so the introduction sits here instead.
+      el('p', { className: 'lead brief', textContent: stop.intro.text }), el('p', { className: 'lead', textContent: stop.text }));
+    if (stop.learn) body.push(learnMore(stop.learn));
     const tabs = el('div', { className: 'tabs' });
     tabs.setAttribute('role', 'tablist');
     for (const [id, name] of LENSES) {
@@ -167,7 +190,9 @@ function drawCard() {
     }
     const panel = el('div', { className: 'lens' }, el('p', { textContent: stop.lenses[lens] }));
     panel.setAttribute('role', 'tabpanel');
-    if (lens === 'energy') panel.prepend(el('div', { id: 'diagram' }));
+    if (lens === 'energy') panel.prepend(el('div', { id: 'diagram', className: 'figure' }));
+    const more = stop.lensLearn?.[lens];
+    if (more && more !== stop.learn) panel.append(learnMore(more));
     body.push(tabs, panel);
   }
   card.replaceChildren(
@@ -351,6 +376,5 @@ $('view').addEventListener('pointerdown', () => { $('hint').hidden = true; }, { 
 const [first, firstPart] = readAddress();
 stop = first;
 setDark(isDark());
-// On a phone the overview would cover the model, so it waits to be asked for.
-setAbout(recall('overview') ? recall('overview') === 'on' && innerWidth > 820 : innerWidth > 820);
+setAbout(recall('overview') !== 'off');
 void document.fonts.ready.then(() => go(first, firstPart));
