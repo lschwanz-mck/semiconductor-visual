@@ -32,6 +32,8 @@ MATERIALS = {
     "oxide_solid": ("#b4c8c6", 0, 0.35, 1, 0),
     "spacer": ("#7d5bbe", 0, 0.3, 0.38, 0),
     "insulator": ("#cfe0df", 0, 0.2, 0.26, 0),
+    "glass": ("#d3e1df", 0, 0.35, 1, 0),
+    "spacer_solid": ("#7d5bbe", 0, 0.35, 1, 0),
     "nitride": ("#7d5bbe", 0.05, 0.4, 1, 0),
     "resist": ("#b0487f", 0.05, 0.42, 1, 0),
     "pcb": ("#15463d", 0.1, 0.5, 1, 0),
@@ -44,6 +46,8 @@ MATERIALS = {
     "graphite": ("#363c40", 0.3, 0.55, 1, 0),
     "melt": ("#ff6a1c", 0, 0.35, 1, 0.45),
     "beam": ("#8a5cf0", 0, 0.5, 0.3, 0.5),
+    "beam_soft": ("#8a5cf0", 0, 0.5, 0.17, 0.5),
+    "ions": ("#0f9d9d", 0, 0.5, 0.25, 0.4),
     "plasma": ("#b48cf5", 0, 0.5, 0.22, 0.5),
     "plasma_core": ("#c9a9ff", 0, 0.4, 1, 2.0),
     "glow": ("#4f8dff", 0, 0.4, 1, 1.0),
@@ -261,6 +265,8 @@ class Stop:
     def __init__(self, name, explode=None, view=(32, 26), open=False):
         self.name, self.explode, self.geos = name, explode or {}, []
         self.view, self.open = view, open
+        # Marker positions set by hand, for parts that share a space at different stages.
+        self.pin = {}
         self.rng = random.Random(name)
 
     def geo(self, part, mat, tag=None, origin=(0, 0, 0)):
@@ -309,6 +315,9 @@ class Stop:
         eye = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
         for part in dict.fromkeys(o["part"] for o in objects):
             mine = [o for o in objects if o["part"] == part]
+            if part in self.pin:
+                mine[0]["marker"] = list(map(float, self.pin[part]))
+                continue
             faces = [(f.center + o.location + shift[o], f.area) for o in mine for f in o.data.polygons]
             self.rng.shuffle(faces)
             faces = sorted(faces[:1500], key=lambda f: -f[1])[:400]

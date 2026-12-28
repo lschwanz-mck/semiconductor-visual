@@ -7,6 +7,23 @@ export interface Part {
   name: string;
   text: string;
   learn?: ConceptId;
+  /** Stages in which the part is on screen. Omit when it always is. */
+  stages?: number[];
+}
+
+/** The text and notes on a card. */
+export interface Story {
+  text: string;
+  learn?: ConceptId;
+  lensLearn?: Partial<Record<'chemistry' | 'energy' | 'engineering', ConceptId>>;
+  lenses: { chemistry: string; energy: string; engineering: string };
+}
+
+/** One moment in a process. The card, colour key and model all follow the chosen stage. */
+export interface Stage extends Story {
+  name: string;
+  /** Colours to look for in the model: [colour, meaning]. */
+  key: [string, string][];
 }
 
 export interface Control {
@@ -19,7 +36,7 @@ export interface Control {
   value: number;
 }
 
-export interface Stop {
+interface StopBase {
   id: string;
   track: Track;
   name: string;
@@ -30,10 +47,6 @@ export interface Stop {
   compare: string;
   /** Shown above the model: what this is and why it matters, for someone new to the subject. */
   intro: { headline: string; text: string };
-  text: string;
-  learn?: ConceptId;
-  lensLearn?: Partial<Record<'chemistry' | 'energy' | 'engineering', ConceptId>>;
-  lenses: { chemistry: string; energy: string; engineering: string };
   parts: Part[];
   /** Part that leads to the next, smaller stop. */
   portal?: string;
@@ -44,6 +57,13 @@ export interface Stop {
   /** Extra height to keep in frame above the model, for falling or rising particles. */
   headroom?: number;
 }
+export type Stop = StopBase & ((Story & { stages?: undefined }) | { stages: Stage[] });
+
+/** The words to show now: the current stage's if the stop has stages, otherwise its own. */
+export const story = (s: Stop): Story => (s.stages ? s.stages[s.control?.value ?? 0] : s);
+
+const RESIST = '#b0487f', CHANGED = '#e9a9c9', LIGHT = '#8a5cf0', SILICON = '#76838f', GAS = '#9aa7ad', GLASS = '#b4c8c6', AMBER = '#eba51f',
+  TEAL = '#0f9d9d', GREEN = '#3fa34d', NTYPE = '#7398f3', FILM = '#7d5bbe', COPPER = '#cf7440', TUNGSTEN = '#767d86', COVER = '#d3e1df';
 
 export const TRACKS: { id: Track; name: string; headline: string; unit: string }[] = [
   { id: 'zoom', name: 'Zoom in', headline: 'From circuit board to single atom', unit: 'level' },
@@ -244,82 +264,200 @@ export const STOPS: Stop[] = [
       { id: 'notch', name: 'Notch', text: 'A tiny cut that shows machines which way the crystal points.' },
     ],
   },
+  // Steps 3 to 6 follow one speck of silicon. Each starts exactly where the last one ended.
   {
-    id: 'print', track: 'make', name: 'Print', title: 'Print the pattern', compare: 'Features down to 13 nm, or 8 nm on the newest machines',
-    intro: { headline: 'Draw the circuit with light', text: 'The parts are far too small to cut or place with tools. Instead, light projects their pattern onto a light-sensitive coating, a little like printing a photograph.' },
-    text: 'Mirrors shrink the pattern and focus it on the wafer. Follow the violet beam from source to wafer.',
-    learn: 'litho',
-    lensLearn: { energy: 'wavelength', engineering: 'nano' },
-    lenses: {
-      chemistry: 'The wafer wears a light-sensitive film called resist. In the common type, areas hit by light wash away in a liquid developer.',
-      energy: 'This light is so energetic that almost everything absorbs it, even air. So the machine runs in a vacuum.',
-      engineering: 'Finer light draws finer lines. Extreme ultraviolet has a wavelength of just 13.5 nm.',
-    },
-    parts: [
-      { id: 'source', name: 'Light source', text: 'A laser strikes droplets of molten tin about 50,000 times a second. They turn to plasma, which gives off the light.', learn: 'plasma' },
-      { id: 'mirrors', name: 'Mirrors', text: 'Lenses would absorb this light, so mirrors do all the focusing. Real machines use more than shown.' },
-      { id: 'mask', name: 'Mask', text: 'The master pattern for one layer of the chip, drawn four times larger than the result.', learn: 'litho' },
-      { id: 'beam', name: 'Extreme ultraviolet', text: 'A kind of light too energetic to see, shown here in violet. It carries the pattern from mask to wafer.', learn: 'wavelength' },
-      { id: 'wafer', name: 'Wafer with coating', text: 'Coated with light-sensitive resist. It moves under the beam to expose one chip after another.', learn: 'litho' },
+    id: 'print', track: 'make', name: 'Print', title: 'Print a stencil', compare: 'Features down to 13 nm, or 8 nm on the newest machines',
+    intro: { headline: 'First, make a stencil', text: 'The parts are too small to cut with tools, so light turns a film on the wafer into a stencil. Steps 3 to 6 follow this one speck of wafer, hugely magnified.' },
+    stages: [
+      {
+        name: 'Coat', key: [[RESIST, 'Resist film'], [SILICON, 'Silicon wafer']],
+        text: 'The wafer is covered with an even film called resist. It is sensitive to light, a little like camera film.',
+        learn: 'litho',
+        lenses: {
+          chemistry: 'Resist is a plastic-like material. Light changes its chemistry, and that decides which areas will wash off later.',
+          energy: 'Ordinary white light contains blue, which can expose many resists by accident. Printing rooms are traditionally lit yellow.',
+          engineering: 'The wafer spins so that a drop of liquid resist spreads out evenly. An even film prints evenly.',
+        },
+      },
+      {
+        name: 'Expose', key: [[LIGHT, 'Extreme ultraviolet light'], [CHANGED, 'Resist changed by light'], [RESIST, 'Resist left in the dark']],
+        text: 'Light bounces off a patterned mask and lands on the film in stripes. Wherever it lands, the film changes.',
+        learn: 'litho', lensLearn: { energy: 'wavelength', engineering: 'nano' },
+        lenses: {
+          chemistry: 'The light sets off a reaction that lets the exposed stripes dissolve. The dark stripes keep their original chemistry.',
+          energy: 'Each packet of this light carries about 92 eV, far more than it takes to break a chemical bond. That is how light can alter the film.',
+          engineering: 'Finer light draws finer lines. This light has a wavelength of just 13.5 nm. Even air absorbs it, so the machine runs in a vacuum.',
+        },
+      },
+      {
+        name: 'Develop', key: [[TEAL, 'Developer liquid'], [RESIST, 'Stencil'], [SILICON, 'Bare silicon']],
+        text: 'A liquid washes the changed stripes away. What stays is the stencil: some silicon is covered, and some is bare.',
+        learn: 'reuse',
+        lenses: {
+          chemistry: 'The liquid is usually alkaline. It dissolves the film that light changed and leaves the rest.',
+          energy: 'No light or plasma is needed here. The light has already done the work, and the liquid reveals it.',
+          engineering: 'The stencil is temporary. Its only job is to decide where the next step, etching, can act.',
+        },
+      },
     ],
-    view: [18, 16],
+    parts: [
+      { id: 'stencil', name: 'Resist that stays', text: 'Light never reached these stripes, so the liquid leaves them. They become the stencil for etching.', learn: 'reuse' },
+      { id: 'exposed', name: 'Resist that washes off', text: 'Light changes these stripes so that they dissolve. The silicon beneath them is where etching will cut.', learn: 'litho', stages: [0, 1] },
+      { id: 'silicon', name: 'Silicon wafer', text: 'Printing does not change the silicon at all. It only sets out which areas are covered.', learn: 'semiconductor' },
+      { id: 'source', name: 'Light source', text: 'A laser strikes droplets of molten tin about 50,000 times a second. They turn to plasma, which gives off the light.', learn: 'plasma', stages: [1] },
+      { id: 'mirrors', name: 'Mirrors', text: 'Lenses would absorb this light, so mirrors do all the focusing. Real machines use more than shown.', stages: [1] },
+      { id: 'mask', name: 'Mask', text: 'The master pattern. Bright areas reflect the light and dark bars absorb it. The five dark bars become five stripes of stencil.', learn: 'litho', stages: [1] },
+      { id: 'beam', name: 'Extreme ultraviolet', text: 'A kind of light too energetic to see, shown in violet. It carries the mask’s pattern down to the film, four times smaller.', learn: 'wavelength', stages: [1] },
+    ],
   },
   {
-    id: 'etch', track: 'make', name: 'Etch', title: 'Etch away the silicon', compare: 'Trenches tens of nanometres wide',
-    intro: { headline: 'Carve the pattern into silicon', text: 'The printed pattern is only a stencil. This step removes the silicon left uncovered. The ridges that remain will become the switches.' },
-    text: 'A charged gas called plasma eats the bare silicon. Move the slider to carve deeper.',
-    learn: 'plasma',
-    lenses: {
-      chemistry: 'Fluorine or chlorine in the plasma bonds with silicon to make a gas, which is pumped away.',
-      energy: 'Radio waves tear the gas into charged ions. An electric field then fires them straight down.',
-      engineering: 'Straight-down ions give vertical walls. Liquid etching would eat sideways too.',
-    },
-    parts: [
-      { id: 'plasma', name: 'Plasma', text: 'Electrically charged gas. It supplies the reactive atoms and the fast ions that do the cutting.', learn: 'plasma' },
-      { id: 'mask', name: 'Mask (stencil)', text: 'The pattern left by the printing step. It shields the silicon that must stay.', learn: 'litho' },
-      { id: 'ridges', name: 'Ridges (fins)', text: 'The silicon that survives. Current will later flow along these.', learn: 'transistor' },
-      { id: 'trench', name: 'Exposed silicon', text: 'Turned to gas and removed. Move the slider to etch deeper.' },
-      { id: 'silicon', name: 'Wafer', text: 'Etching must stop at an exact depth, before it goes too far.' },
+    id: 'etch', track: 'make', name: 'Etch', title: 'Etch the silicon', compare: 'Trenches tens of nanometres wide',
+    intro: { headline: 'Next, carve the bare silicon', text: 'The stencil from the last step protects some of the silicon. A reactive gas removes the rest. The ridges left standing will become switches.' },
+    stages: [
+      {
+        name: 'Protect', key: [[RESIST, 'Stencil'], [SILICON, 'Silicon']],
+        text: 'This is exactly where printing stopped. The stencil covers the silicon we want to keep. The gaps between are open.',
+        learn: 'reuse',
+        lenses: {
+          chemistry: 'Resist is mostly carbon and the wafer is silicon. That difference lets engineers pick a gas that attacks silicon much faster.',
+          energy: 'The wafer now sits in a vacuum chamber. With very little gas in the way, particles can fly straight down.',
+          engineering: 'On advanced chips the resist is too thin to survive etching. Its pattern is first copied into a tougher layer, called a hard mask.',
+        },
+      },
+      {
+        name: 'Etch', key: [[GREEN, 'Fluorine atoms'], [LIGHT, 'Ions'], [GAS, 'Silicon leaving as gas']],
+        text: 'Fluorine reacts with the bare silicon and carries it off as gas. Ions strike straight down, so the trenches get deeper but hardly wider.',
+        learn: 'plasma',
+        lenses: {
+          chemistry: 'Silicon + fluorine → silicon tetrafluoride. That product is a gas, so it floats out of the trench and is pumped away.',
+          energy: 'Radio waves split the gas into reactive atoms and charged ions. A voltage speeds the ions down, and each hit drives the reaction on.',
+          engineering: 'Ions hit the trench floor far more than its walls. A liquid would eat in every direction and undercut the stencil.',
+        },
+      },
+      {
+        name: 'Strip', key: [[RESIST, 'Stencil'], [GREEN, 'Oxygen atoms'], [GAS, 'Resist leaving as gas']],
+        text: 'The stencil has done its job, so it is removed. The silicon it covered now stands up in ridges, called fins.',
+        learn: 'reuse',
+        lenses: {
+          chemistry: 'Oxygen plasma turns the resist’s carbon and hydrogen into carbon dioxide and water vapour. The silicon stays.',
+          energy: 'Plasma makes the oxygen so reactive that the film burns away without a flame.',
+          engineering: 'The fins were not added. They are the original crystal, so electrons travel through them smoothly.',
+        },
+      },
     ],
-    control: { label: 'Etch depth', range: [0, 1, 0.01], value: 0.6, ends: ['Start', 'Done'] },
+    parts: [
+      { id: 'mask', name: 'Stencil', text: 'The resist left by printing. It takes the damage so that the silicon beneath it does not.', learn: 'litho' },
+      { id: 'trench', name: 'Bare silicon', text: 'Nothing covers it, so fluorine can reach it. It turns to gas and leaves a trench.', stages: [0, 1] },
+      { id: 'ridges', name: 'Ridges (fins)', text: 'Silicon that the stencil protected. Each ridge copies the shape of the stripe above it. Current will flow along them.', learn: 'transistor' },
+      { id: 'plasma', name: 'Plasma', text: 'Electrically charged gas. It supplies both the reactive atoms and the fast ions.', learn: 'plasma', stages: [1, 2] },
+      { id: 'silicon', name: 'Wafer', text: 'Etching must stop at an exact depth. The trenches are filled in the next step.' },
+    ],
   },
   {
-    id: 'dope', track: 'make', name: 'Dope', title: 'Add other elements, or “dope”', compare: 'Buried tens of nanometres deep',
-    headroom: 2.6,
-    intro: { headline: 'Give silicon its electrical character', text: 'Pure silicon barely conducts. Adding a few atoms of another element creates areas that do. Each transistor needs two of them, one on each side of its gate.' },
-    text: 'Charged atoms are fired into chosen areas. Raise the dose and watch the two sides turn blue.',
-    learn: 'doping',
-    lenses: {
-      chemistry: 'Phosphorus or arsenic makes n-type silicon, rich in electrons. Boron makes p-type, rich in holes.',
-      energy: 'More beam energy buries ions deeper. A brief flash of heat then settles them into the crystal.',
-      engineering: 'The gate shields the channel beneath it, so source and drain line up with it automatically.',
-    },
-    parts: [
-      { id: 'gate', name: 'Gate', text: 'The transistor’s control, already in place. It also shields the silicon beneath it.', learn: 'transistor' },
-      { id: 'regions', name: 'Source and drain', text: 'The two ends of the switch. They turn blue, n-type, as phosphorus atoms arrive.', learn: 'doping' },
-      { id: 'oxide', name: 'Gate insulator', text: 'A thin barrier between the gate and the silicon below.' },
-      { id: 'isolation', name: 'Isolation', text: 'Trenches filled with glass that keep neighbouring transistors apart.' },
-      { id: 'body', name: 'p-type silicon', text: 'Contains a little boron, so it has a few holes (missing electrons) and hardly any free electrons.', learn: 'doping' },
+    id: 'dope', track: 'make', name: 'Dope', title: 'Gate and dope', compare: 'Atoms buried tens of nanometres deep',
+    intro: { headline: 'Now turn bare ridges into switches', text: 'On its own, silicon barely conducts. Each fin needs added atoms at both ends so that current can flow, and a gate in the middle to control it. This time the gate itself is the stencil.' },
+    stages: [
+      {
+        name: 'Insulate', key: [[GLASS, 'Glass'], [SILICON, 'Silicon fins']],
+        text: 'Glass fills the trenches that etching left. It is then trimmed so that the tops of the fins stick out.',
+        lenses: {
+          chemistry: 'This glass is silicon dioxide, the same compound as quartz sand. It blocks electricity very well.',
+          energy: 'Without it, current could leak from one fin to the next and waste power.',
+          engineering: 'This is why the trenches were cut. Their depth decides how well neighbouring fins are kept apart.',
+        },
+      },
+      {
+        name: 'Gate', key: [[FILM, 'Gate insulator'], [AMBER, 'Gate']],
+        text: 'A thin insulating film and then the gate are laid across the fins. Both are shaped by the same print-and-etch steps.',
+        learn: 'transistor', lensLearn: { chemistry: 'reuse' },
+        lenses: {
+          chemistry: 'The film is often hafnium oxide. It blocks current but lets the gate’s electric pull through.',
+          energy: 'Later, a voltage on the gate will draw electrons into the silicon beneath it. That turns the switch on.',
+          engineering: 'The gate wraps three sides of each fin, so it has a firmer grip on the current.',
+        },
+      },
+      {
+        name: 'Implant', key: [[TEAL, 'Phosphorus'], [AMBER, 'Gate, acting as the stencil'], [SILICON, 'Bare fin ends']],
+        text: 'Phosphorus atoms are fired at the wafer and sink into the bare fin ends. The gate shields the silicon beneath it.',
+        learn: 'doping', lensLearn: { chemistry: 'bonds', energy: 'plasma' },
+        lenses: {
+          chemistry: 'Phosphorus has five outer electrons. Silicon’s bonds use only four, so each phosphorus atom brings one to spare.',
+          energy: 'Each atom is given an electric charge, so a voltage can speed it up. More speed buries it deeper.',
+          engineering: 'Because the gate is the stencil, both doped ends line up with its edges automatically.',
+        },
+      },
+      {
+        name: 'Heat', key: [[TEAL, 'Phosphorus, now in place'], ['#0f3ad6', 'Spare electrons'], [NTYPE, 'n-type silicon']],
+        text: 'A flash of heat lets the phosphorus settle into the crystal and release its spare electrons. The fin ends are now n-type.',
+        learn: 'doping', lensLearn: { chemistry: 'bonds' },
+        lenses: {
+          chemistry: 'Each phosphorus atom takes a silicon atom’s place and bonds to its four neighbours. Its fifth electron is free to move.',
+          energy: 'The flash is around 1,000 °C but lasts only seconds. It repairs the crystal before the atoms can spread far.',
+          engineering: 'The switch is complete: electrons enter at one end, leave at the other, and the gate between decides whether they can cross.',
+        },
+      },
     ],
-    control: { label: 'Ion dose', range: [0, 1, 0.01], value: 0.7, ends: ['None', 'Full'] },
+    parts: [
+      { id: 'body', name: 'Silicon and fins', text: 'The ridges carved in the last step. The wafer already holds a little boron, which makes it slightly p-type.', learn: 'doping' },
+      { id: 'isolation', name: 'Isolation', text: 'Glass in the trenches. It keeps each fin’s current away from its neighbours.' },
+      { id: 'oxide', name: 'Gate insulator', text: 'A very thin barrier between the gate and the fin. Current does not pass, but the gate’s pull does.', stages: [1, 2, 3] },
+      { id: 'gate', name: 'Gate', text: 'The switch’s control. During doping it also acts as a stencil, keeping phosphorus out of the middle of each fin.', learn: 'transistor', stages: [1, 2, 3] },
+      { id: 'ions', name: 'Phosphorus beam', text: 'Charged phosphorus atoms, sped up by a voltage and fired straight down.', learn: 'doping', stages: [2] },
+      { id: 'regions', name: 'Source and drain', text: 'The two ends of each fin, where electrons enter and leave. Phosphorus turns them n-type.', learn: 'doping', stages: [2, 3] },
+    ],
   },
   {
     id: 'wire', track: 'make', name: 'Wire', title: 'Wire it up', compare: 'Repeated for 10 to 20 layers',
-    intro: { headline: 'Connect everything with copper', text: 'The switches are finished, but not yet joined. Copper wiring is now built on top, one flat layer at a time.' },
-    text: 'Copper is hard to carve, so chipmakers cut channels in an insulator and fill them with it. Step through the three stages.',
-    lenses: {
-      chemistry: 'Copper is electroplated from solution: ions in the liquid gain electrons and become solid metal.',
-      energy: 'Copper replaced aluminium in the late 1990s. It has about 40% less resistance, so it wastes less power.',
-      engineering: 'Polishing each layer flat lets the next one be printed in focus.',
-    },
-    parts: [
-      { id: 'copper', name: 'Copper', text: 'Overfilled on purpose, then polished back so it stays only in the trenches.' },
-      { id: 'liner', name: 'Barrier lining', text: 'A film a few nanometres thick. It stops copper leaking out, which would ruin the silicon.' },
-      { id: 'insulator', name: 'Insulator', text: 'Blocks electricity between wires. The wiring pattern is cut into it before any metal arrives.' },
-      { id: 'pad', name: 'Polishing pad', text: 'Spins with a gritty chemical slurry to grind the surface flat.' },
-      { id: 'below', name: 'Layer below', text: 'Vertical links called vias drop down to connect with it.' },
+    intro: { headline: 'Finally, connect the switches', text: 'The transistors are finished but not joined together. The stencil trick is used once more, this time to carve channels that copper will fill.' },
+    stages: [
+      {
+        name: 'Cover', key: [[COVER, 'Insulator'], [NTYPE, 'Doped fin ends'], [AMBER, 'Gate']],
+        text: 'An insulator buries the finished transistors. It is cut away at the front and right here so you can still see them.',
+        lenses: {
+          chemistry: 'It is a form of glass. A little carbon is often added, so that neighbouring wires disturb each other less.',
+          energy: 'Wires side by side store charge between them, and moving that charge wastes energy. A better insulator stores less.',
+          engineering: 'Copper does not easily turn into a gas, so it is hard to etch. The insulator is carved instead, and copper is added after.',
+        },
+      },
+      {
+        name: 'Carve', key: [[RESIST, 'New stencil'], [LIGHT, 'Ions'], ['#1b2a27', 'Holes down to the transistors']],
+        text: 'A new stencil goes on, and plasma cuts channels through its gaps. Narrow holes go deeper, down to the doped fin ends.',
+        learn: 'reuse', lensLearn: { energy: 'plasma' },
+        lenses: {
+          chemistry: 'Fluorine works here too. It turns the glass into gases, just as it did with silicon.',
+          energy: 'Ions fire straight down again, so the channels can be narrow and close together.',
+          engineering: 'The channels will become wires. The holes will become the vertical links that join wires to transistors.',
+        },
+      },
+      {
+        name: 'Fill', key: [[COPPER, 'Copper'], [FILM, 'Barrier lining'], [TUNGSTEN, 'Metal posts']],
+        text: 'Metal posts fill the holes. A thin barrier lines the channels, and then copper fills them, overflowing on purpose.',
+        lensLearn: { energy: 'voltage' },
+        lenses: {
+          chemistry: 'Copper ions in a liquid gain electrons at the wafer and become solid metal. This is called electroplating.',
+          energy: 'Copper replaced aluminium in the late 1990s. It has about 40% less resistance, so it wastes less power.',
+          engineering: 'The barrier is a few nanometres thick. Without it, copper would creep into the silicon and ruin the transistors.',
+        },
+      },
+      {
+        name: 'Polish', key: [[COPPER, 'Copper wires'], [COVER, 'Insulator between them']],
+        text: 'The extra copper is ground off. Metal stays only in the channels, so what was one sheet is now separate wires.',
+        lenses: {
+          chemistry: 'The polishing liquid softens the copper’s surface, while a fine grit wipes it away.',
+          energy: 'Even a thin film of copper left on top would join two wires and let current take a short cut.',
+          engineering: 'A flat surface lets the next layer print in focus. Then it all repeats, for 10 to 20 layers.',
+        },
+      },
     ],
-    control: { label: 'Stage', options: ['Carve', 'Fill', 'Polish'], value: 2 },
+    parts: [
+      { id: 'below', name: 'Finished transistors', text: 'The fins and gate from the last step. The blue ends are waiting to be connected.', learn: 'transistor' },
+      { id: 'insulator', name: 'Insulator', text: 'Blocks electricity between wires. Its carved channels act as a mould for the copper.' },
+      { id: 'stencil', name: 'New stencil', text: 'Made just like the first one: coat, expose, develop. Every layer of the chip needs its own.', learn: 'reuse', stages: [1] },
+      { id: 'vias', name: 'Metal posts (contacts)', text: 'Drop from each wire to a doped fin end. At this lowest level they are often tungsten.', stages: [2, 3] },
+      { id: 'liner', name: 'Barrier lining', text: 'A film a few nanometres thick. It stops copper leaking out, which would ruin the silicon.', stages: [2, 3] },
+      { id: 'copper', name: 'Copper', text: 'Overfilled on purpose, then polished back so it stays only in the channels.', stages: [2, 3] },
+      { id: 'pad', name: 'Polishing pad', text: 'Spins with a gritty chemical liquid to grind the surface flat.', stages: [3] },
+    ],
   },
   {
     id: 'pack', track: 'make', name: 'Cut and pack', title: 'Cut and package', compare: 'Hundreds of chips per wafer',
@@ -488,3 +626,5 @@ export const STOPS: Stop[] = [
     control: { label: 'Share of time on', range: [0.05, 0.95, 0.01], value: 0.1, ends: ['5%', '95%'] },
   },
 ];
+
+for (const s of STOPS) if (s.stages) s.control = { label: 'Stage', options: s.stages.map((x) => x.name), value: 0 };

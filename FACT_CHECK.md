@@ -39,6 +39,12 @@ Two claims were also softened because they could not be confirmed: diamond grit 
 | Around a thousand steps over about three months; more than 60 printing rounds on advanced chips | [7] |
 | A hair is roughly 70,000 nm wide | [3] |
 | Hafnium oxide gate insulators since 2007 | [3] |
+| Printing rooms use yellow light because white light can expose resist | [4] |
+| Extreme ultraviolet carries about 92 eV per photon | [3] |
+| Resist is stripped with oxygen plasma; hard masks withstand etching better than resist | [2] [4] |
+| The gate shields the channel, so source and drain line up with it | [2] [3] |
+| Implanted atoms are activated by heating to about 1,000 °C for seconds | [2] |
+| Copper arrived in 1997 and is hard to etch because it does not form a gas easily | [2] |
 | Moving data can cost more energy than arithmetic: 5 pJ for a small on-chip read, 0.1 pJ for an add | [8] |
 | Flash keeps data for about ten years | [3] |
 | Red LEDs use a different crystal; white is blue plus phosphor | [2] |
@@ -65,9 +71,21 @@ These match common teaching but had no reachable source. Check them before relyi
 - Flash is programmed at about 20 V.
 - Zirconium and hafnium oxides in DRAM capacitors.
 - A silicon nitride coating cuts reflection to a few percent.
-- Copper replaced aluminium in the late 1990s. A 1997 paper is cited in [3], but I could not read it.
 - A finished crystal is about 2 m long.
-- Chlorine as an etch gas for silicon.
+- Developer is usually alkaline. [2] names one, TMAH, which is a strong base.
+- Fluorine etching glass, and carbon being added to the insulator between wires.
+
+## Simplified in steps 3 to 6
+
+These steps follow one small patch of silicon. To keep the story clear, the model leaves things out:
+
+- The mask is tiny next to the wafer. In reality it is four times larger than the pattern it makes.
+- The light is shown covering the whole patch at once. Real machines scan it across.
+- Printing also involves baking the film before and after exposure.
+- The narrowest fins are made by printing more than once per layer, not from a single stencil.
+- In recent chips the ends of each fin are often regrown with the added atoms already inside, and the first gate is a placeholder that is swapped for metal later.
+- Real chips need boron-doped (p-type) ends too. Resist covers one kind while the other is treated.
+- Channels and holes in the wiring are cut in separate rounds, each with its own stencil.
 
 ## "Learn more" topics
 

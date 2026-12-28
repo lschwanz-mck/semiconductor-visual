@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { B, glow, type Model } from './viewer';
 
-export const BLUE = 0x0f3ad6, RED = 0xc4290c, BLUE_ON_DARK = 0x5c86ff, RED_ON_DARK = 0xff6a48, VIOLET = 0x8a5cf0, SUN = 0xf2a900;
+export const BLUE = 0x0f3ad6, RED = 0xc4290c, BLUE_ON_DARK = 0x5c86ff, RED_ON_DARK = 0xff6a48, VIOLET = 0x8a5cf0, SUN = 0xf2a900,
+  TEAL = 0x0f9d9d, GREEN = 0x3fa34d, GAS = 0x9aa7ad, PINK = 0xb0487f, COPPER = 0xcf7440;
 
 export interface Sim {
   group: THREE.Group;
@@ -67,6 +68,31 @@ function base(model: Model) {
   const group = new THREE.Group();
   model.root.add(group);
   return group;
+}
+
+/* ---------- Steps 3 to 6: one speck of silicon ---------- */
+
+/** Layout shared with blender/stops/make.py. */
+const FINS = [-3.6, -1.8, 0, 1.8, 3.6], GAPS = [-2.7, -0.9, 0.9, 2.7];
+const FLOOR = 1.4, TOP = 3.4, GLASS = 2.4, SKY = 7.6;
+const pick = <T>(list: T[], s: number) => list[Math.min(list.length - 1, Math.floor(s * list.length))];
+const smooth = (k: number) => THREE.MathUtils.smoothstep(k, 0, 1);
+
+/** A process shown in stages. Choosing a stage plays it once; choosing it again replays it. */
+class Stages {
+  stage = 0;
+  t = 0;
+  constructor(private m: Model, private seconds: number[]) {}
+  set(x: number) { this.stage = x; this.t = 0; }
+  tick(dt: number) { this.t += dt; }
+  /** Progress through stage `i`: 0 before it, 1 after it. */
+  k(i = this.stage) { return i < this.stage ? 1 : i > this.stage ? 0 : clamp(this.t / this.seconds[i], 0, 1); }
+  get busy() { return this.k() < 1; }
+  show(tag: string, on: boolean) { for (const p of this.m.tagged(tag)) p.mesh.visible = on; }
+  /** Grow a layer from its base; it vanishes at zero. */
+  grow(tag: string, k: number) {
+    for (const p of this.m.tagged(tag)) { p.pivot.scale.y = Math.max(0.001, k); p.mesh.visible = k > 0.004; }
+  }
 }
 
 /* ---------- Energy diagrams ---------- */
@@ -205,75 +231,169 @@ export const SIMS: Record<string, (m: Model) => Sim> = {
   },
 
   print(m) {
-    const group = base(m);
-    const path = [B(-4.6, 0, 2.6), B(-2.4, 0, 0.9), B(-0.6, 0, 6.6), B(1.2, 0, 2.6), B(2.2, 0, 5.2), B(3, 0, 0.3)];
-    const len = path.slice(1).map((p, i) => p.distanceTo(path[i]));
-    const total = len.reduce((a, b) => a + b);
-    const dots = new Dots(group, 34, VIOLET, 0.06, (u, s, out) => {
-      let d = u * total, i = 0;
-      while (i < len.length - 1 && d > len[i]) d -= len[i++];
-      out.lerpVectors(path[i], path[i + 1], d / len[i]);
-      const w = 0.25 * (1 - u * 0.8);
-      out.x += (s[0] - 0.5) * w; out.z += (s[1] - 0.5) * w;
+    const group = base(m), run = new Stages(m, [2.2, 3.5, 3.5]);
+    const lit = m.pieces.find((p) => p.part === 'exposed')!;
+    const fresh = lit.mat.color.clone(), changed = color('#e9a9c9');
+    const drops = new Dots(group, 60, PINK, 0.08, (u, s, out) => out.copy(B((s[0] - 0.5) * 8.6, (s[1] - 0.5) * 5.2, lerp(SKY, TOP + 0.2, u))));
+    const path = [B(-4.2, 0, 6.7), B(-3.1, 0, 5.2), B(-2.4, 0, 8.1), B(-1.2, 0, 5.9), B(2.4, 0, 7.7)];
+    const light = new Dots(group, 80, VIOLET, 0.055, (u, s, out) => {
+      const leg = Math.floor(u * 5);
+      if (leg < 4) out.lerpVectors(path[leg], path[leg + 1], u * 5 - leg);
+      else out.lerpVectors(path[4], B(pick(GAPS, s[0]) + (s[1] - 0.5) * 0.8, (s[2] - 0.5) * 5, TOP + 0.5), u * 5 - 4);
+      if (leg < 4) { out.x += (s[0] - 0.5) * 0.24; out.z += (s[1] - 0.5) * 0.24; }
     });
-    dots.speed = 0.16;
-    return { group, set() {}, tick(dt, t) { dots.tick(dt, t); } };
+    const liquid = new Dots(group, 110, TEAL, 0.075, (u, s, out) =>
+      out.copy(B(pick(GAPS, s[0]) + (s[1] - 0.5) * 0.8, lerp(2.8, -3.1, u), TOP + 0.1 + s[2] * 0.45)));
+    drops.speed = 0.8; light.speed = 0.22; liquid.speed = 0.4;
+    return {
+      group,
+      set(x) { run.set(x); },
+      tick(dt, t) {
+        run.tick(dt);
+        const film = lerp(0.03, 1, smooth(run.k(0)));
+        for (const p of m.tagged('film')) if (p !== lit) p.pivot.scale.y = film;
+        lit.pivot.scale.y = film * Math.max(0.002, 1 - smooth(run.k(2)));
+        lit.mesh.visible = run.k(2) < 0.995;
+        lit.mat.color.copy(fresh).lerp(changed, smooth(run.k(1)));
+        run.show('optics', run.stage === 1);
+        drops.share = run.stage === 0 && run.k() < 0.8 ? 1 : 0;
+        light.share = run.stage === 1 ? 1 : 0;
+        liquid.share = run.stage === 2 && run.busy ? 1 : 0;
+        for (const d of [drops, light, liquid]) d.tick(dt, t);
+      },
+      readout: () => [['Coating', 'Evenly coated'], ['Changing where light lands', 'Pattern is in the film'], ['Washing away', 'Stencil ready']][run.stage][run.busy ? 0 : 1],
+    };
   },
 
   etch(m) {
-    const group = base(m);
-    let depth = 0;
-    const ions = new Dots(group, 70, VIOLET, 0.075, (u, s, out) => {
-      const x = (Math.floor(s[0] * 5) - 2) * 1.72 + (s[2] - 0.5) * 0.6;
-      out.copy(B(x, (s[1] - 0.5) * 5, lerp(6.6, 1.5 + 2 * (1 - depth), u)));
+    const group = base(m), run = new Stages(m, [0.1, 8, 3.5]);
+    const depth = () => run.k(1), floor = () => lerp(TOP, FLOOR, depth());
+    const inGap = (s: number[]) => pick(GAPS, s[0]) + (s[1] - 0.5) * 0.75;
+    const ions = new Dots(group, 45, VIOLET, 0.07, (u, s, out) => out.copy(B(inGap(s), (s[2] - 0.5) * 5.4, lerp(SKY, floor() + 0.05, u))));
+    // Neutral atoms wander in, unlike the ions, which fall straight.
+    const atoms = new Dots(group, 60, GREEN, 0.085, (u, s, out, t) => {
+      const low = run.stage === 1 ? floor() + 0.08 : TOP + 0.5, loose = clamp((lerp(SKY, low, u) - TOP) / 1.5, 0, 1);
+      const x = run.stage === 1 ? inGap(s) : pick(FINS, s[0]) + (s[1] - 0.5) * 0.7;
+      out.copy(B(x + Math.sin(t * 2 + s[2] * 30) * 0.5 * loose, (s[2] - 0.5) * 5.4, lerp(SKY, low, u)));
     });
-    ions.speed = 0.7;
+    const gas = new Dots(group, 60, GAS, 0.11, (u, s, out, t) => {
+      const low = run.stage === 1 ? floor() + 0.1 : TOP + 0.3, z = lerp(low, 7, u), loose = clamp((z - TOP - 0.4) / 2, 0, 1);
+      const x = run.stage === 1 ? inGap(s) : pick(FINS, s[0]) + (s[1] - 0.5) * 0.7;
+      out.copy(B(x + (1.6 * (s[2] - 0.3) + Math.sin(t + s[1] * 20) * 0.3) * loose, (s[2] - 0.5) * 5.4, z));
+    });
+    ions.speed = 0.9; atoms.speed = 0.4; gas.speed = 0.35;
     return {
       group,
-      set(x) {
-        depth = x;
-        for (const p of m.tagged('trench')) { p.pivot.scale.y = Math.max(0.001, 1 - x); p.mesh.visible = x < 0.995; }
-        ions.share = x > 0 && x < 1 ? 1 : 0;
+      set(x) { run.set(x); },
+      tick(dt, t) {
+        run.tick(dt);
+        run.grow('trench', 1 - depth());
+        run.grow('stencil', 1 - smooth(run.k(2)));
+        run.show('plasma', run.stage > 0);
+        ions.share = run.stage === 1 && run.busy ? 1 : 0;
+        atoms.share = gas.share = run.stage > 0 && run.busy ? 1 : 0;
+        for (const d of [ions, atoms, gas]) d.tick(dt, t);
       },
-      tick(dt, t) { ions.tick(dt, t); },
-      readout: () => (depth === 0 ? 'Ready to etch' : depth === 1 ? 'Done: stop here' : `${Math.round(depth * 100)}% of target depth`),
+      readout: () => (run.stage === 0 ? 'Ready to etch' : run.stage === 1 ? (run.busy ? `${Math.round(depth() * 100)}% of target depth` : 'Target depth reached') : run.busy ? 'Removing the stencil' : 'Fins left standing'),
     };
   },
 
   dope(m) {
-    const group = base(m);
-    const from = color('#f3c4b6'), to = color('#7398f3');
-    let dose = 0;
-    const ions = new Dots(group, 90, BLUE, 0.07, (u, s, out) => {
-      const x = (s[0] - 0.5) * 6.6;
-      out.copy(B(x, (s[1] - 0.5) * 5, lerp(7.6, Math.abs(x) < 1.1 ? 3.85 : 2.3, u)));
+    const group = base(m), run = new Stages(m, [3, 3, 5, 4]);
+    const ends = m.tagged('dose')[0], hot = [...m.tagged('dose'), ...m.tagged('body'), ...m.tagged('fill')];
+    const plain = ends.mat.color.clone(), metal = ends.mat.metalness, blue = color('#7398f3'), ember = color('#ff9a00');
+    const ions = new Dots(group, 110, TEAL, 0.07, (u, s, out) => {
+      const x = (s[0] - 0.5) * 8.8, y = (s[1] - 0.5) * 5.4;
+      const onFin = FINS.some((f) => Math.abs(f - x) < 0.4);
+      out.copy(B(x, y, lerp(SKY, Math.abs(y) < 0.7 ? 4.25 : onFin ? TOP + 0.04 : GLASS + 0.04, u)));
     });
-    ions.speed = 0.75;
+    ions.speed = 0.8;
+
+    // Resting places on the faces of the fin ends that can be seen: top, front and right.
+    const places = FINS.flatMap((x) => {
+      const spots: [number, number, number][] = [];
+      for (const y of [-2.5, -1.95, -1.4, 1.4, 1.95, 2.5]) spots.push([x - 0.2, y, TOP + 0.02], [x + 0.2, y, TOP + 0.02], [x + 0.42, y, 2.9]);
+      for (const z of [2.65, 3.1]) spots.push([x - 0.2, -2.83, z], [x + 0.2, -2.83, z]);
+      return spots;
+    }).sort(() => Math.random() - 0.5);
+    let settled = 0;
+    const resting = new Dots(group, places.length, TEAL, 0.075, (_u, s, out) => {
+      const [x, y, z, a, b] = s, loose = 1 - settled;
+      const top = z > TOP, front = y < -2.7;
+      out.copy(B(x + (top || front ? a * 0.17 * loose : 0), y + (front ? 0 : b * 0.24 * loose), z + (top ? 0 : b * 0.18 * loose)));
+    });
+    resting.speed = 0;
+    resting.u.fill(0.5);
+    resting.seeds = places.map((p) => [...p, rand(-1, 1), rand(-1, 1)]);
+    const electrons = new Dots(group, 46, BLUE, 0.06, (_u, s, out, t) => {
+      const x = pick(FINS, s[0]), side = s[1] > 0.45 ? -1 : 1, y = side * (1.8 + drift(s[2], t, 0) * 0.85);
+      out.copy(s[2] > 0.6 ? B(x + 0.42, y, 2.9 + drift(s[1], t, 1) * 0.4) : B(x + drift(s[1], t, 1) * 0.33, y, TOP + 0.03));
+    });
+    electrons.speed = 0.05;
     return {
       group,
-      set(x) {
-        dose = x;
-        for (const p of m.tagged('dose')) p.mat.color.copy(from).lerp(to, Math.sqrt(x));
-        ions.share = x;
+      set(x) { run.set(x); },
+      tick(dt, t) {
+        run.tick(dt);
+        run.grow('fill', smooth(run.k(0)));
+        run.grow('film', smooth(clamp(run.k(1) * 2.5, 0, 1)));
+        run.grow('gate', smooth(clamp(run.k(1) * 1.8 - 0.8, 0, 1)));
+        run.show('ions', run.stage === 2);
+        run.show('dose', run.stage > 1);
+        const heat = run.k(3), flash = run.stage === 3 ? Math.sin(Math.PI * clamp(heat / 0.6, 0, 1)) : 0;
+        settled = smooth(clamp((heat - 0.1) / 0.4, 0, 1));
+        const active = smooth(clamp((heat - 0.4) / 0.5, 0, 1));
+        ends.mat.color.copy(plain).lerp(blue, active);
+        ends.mat.metalness = lerp(metal, 0.1, active);
+        for (const p of hot) glow(p, ember, flash * 1.3);
+        ions.share = run.stage === 2 && run.busy ? 1 : 0;
+        resting.share = run.k(2);
+        electrons.share = active;
+        for (const d of [ions, resting, electrons]) d.tick(dt, t);
       },
-      tick(dt, t) { ions.tick(dt, t); },
-      dark(on) { ions.paint(on ? BLUE_ON_DARK : BLUE); },
-      readout: () => (dose === 0 ? 'Still p-type' : dose < 0.35 ? 'Starting to turn n-type' : 'n-type: source and drain formed'),
+      readout: () => [['Filling the trenches', 'Fins separated'], ['Building the gate', 'Gate in place'], ['Phosphorus landing', 'In the silicon, not yet active'], ['Heating', 'n-type: electrons free to move']][run.stage][run.busy ? 0 : 1],
     };
   },
 
   wire(m) {
-    const group = base(m);
-    let step = 0;
+    const group = base(m), run = new Stages(m, [2.5, 4.5, 5, 6]);
+    const LINES = FINS.slice(0, 4), LOW = 4.7, HIGH = 6;
+    const pads = m.tagged('pad');
+    const ions = new Dots(group, 60, VIOLET, 0.07, (u, s, out) => {
+      // The insulator's trench floor drops as its plug shrinks toward the base it is scaled from.
+      out.copy(B(pick(LINES, s[0]) + (s[1] - 0.5) * 0.8, lerp(-1.4, 2.7, s[2]), lerp(8.2, lerp(HIGH, LOW, run.k(1)) + 0.05, u)));
+    });
+    const metal = new Dots(group, 60, COPPER, 0.075, (u, s, out) =>
+      out.copy(B(lerp(-4.4, 2.7, s[0]), lerp(-1.4, 2.7, s[1]), lerp(8.2, HIGH + 0.1, u))));
+    ions.speed = 0.9; metal.speed = 0.6;
     return {
       group,
-      set(x) {
-        step = x;
-        const show = (tag: string, on: boolean) => { for (const p of m.tagged(tag)) p.mesh.visible = on; };
-        show('liner', x > 0); show('lines', x > 0); show('over', x === 1); show('pad', x === 2);
+      set(x) { run.set(x); },
+      tick(dt, t) {
+        run.tick(dt);
+        const cover = smooth(run.k(0)), carve = run.k(1), fill = run.k(2), polish = run.k(3);
+        run.grow('cover', cover);
+        run.grow('plug', carve >= 1 ? 0 : cover * lerp(1, (LOW - GLASS) / (HIGH - GLASS), carve));
+        run.show('stencil', run.stage === 1);
+        run.show('hole', carve >= 1 && fill < 0.08);
+        run.show('via', fill >= 0.08);
+        run.show('liner', fill >= 0.18);
+        run.grow('lines', smooth(clamp((fill - 0.25) / 0.45, 0, 1)));
+        run.grow('over', smooth(clamp((fill - 0.7) / 0.3, 0, 1)) * (1 - smooth(clamp(polish * 1.15, 0, 1))));
+        run.show('pad', run.stage === 3);
+        const a = t * 1.1;
+        for (const p of pads) {
+          p.pivot.position.copy(p.origin).addScaledVector(p.explode, m.apart);
+          p.pivot.position.x += 1.7 * Math.cos(a);
+          p.pivot.position.y += m.tagged('over')[0].mesh.visible ? 0.45 * m.tagged('over')[0].pivot.scale.y : 0;
+          p.pivot.position.z += 0.8 * Math.sin(a);
+          p.pivot.rotation.y += dt * 4;
+        }
+        ions.share = run.stage === 1 && run.busy ? 1 : 0;
+        metal.share = run.stage === 2 && fill > 0.2 && run.busy ? 1 : 0;
+        ions.tick(dt, t); metal.tick(dt, t);
       },
-      tick(dt) { for (const p of m.tagged('pad')) p.pivot.rotation.y += dt * 1.6; },
-      readout: () => ['Trenches etched in the insulator', 'Barrier, then too much copper', 'Flat: copper only in the trenches'][step],
+      readout: () => [['Covering', 'Transistors buried'], ['Cutting channels', 'Channels and holes open'], ['Filling with metal', 'Full, and joined on top'], ['Grinding flat', 'Separate wires']][run.stage][run.busy ? 0 : 1],
     };
   },
 

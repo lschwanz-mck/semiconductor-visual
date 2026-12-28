@@ -325,10 +325,10 @@ export class Viewer {
     this.reset();
   }
 
-  /** Project a part's marker to CSS pixels. */
+  /** Project a part's marker to CSS pixels. Parts that are not on screen yet have none. */
   project(part: string) {
     const v = this.model?.marker(part, new THREE.Vector3());
-    if (!v) return null;
+    if (!v || !this.model!.pieces.some((p) => p.part === part && p.mesh.visible)) return null;
     v.project(this.camera);
     return v.z > 1 ? null : { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight };
   }

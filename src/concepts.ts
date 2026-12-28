@@ -104,6 +104,13 @@ export const CONCEPTS = {
       'A liquid then washes part of the film away. What remains is a stencil for the next step. An advanced chip repeats this more than 60 times.',
     ],
   },
+  reuse: {
+    topic: 'the stencil trick',
+    text: [
+      'Nearly every layer of a chip is made the same way: cover the wafer, open gaps in the cover, treat whatever shows, then take the cover off.',
+      'Only the treatment changes. Etching takes material away. Doping adds a few atoms. Filling adds metal.',
+    ],
+  },
   wavelength: {
     topic: 'light and wavelength',
     text: [

@@ -1,6 +1,6 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
-import { STOPS, TRACKS, type Stop, type Track } from './content';
+import { STOPS, TRACKS, story, type Stop, type Track } from './content';
 import { CONCEPTS, type Concept, type ConceptId } from './concepts';
 import { Viewer } from './viewer';
 
@@ -53,6 +53,8 @@ async function go(next: Stop, pick: string | null = null) {
   const move = !ready || stop.track !== 'zoom' || next.track !== 'zoom' ? 'cut' : b > a ? 'in' : 'out';
   stop = next;
   part = null;
+  // A process always starts from its beginning, so it follows on from the step before.
+  if (stop.stages) stop.control!.value = 0;
   opened.clear();
   ready = false;
   pins.replaceChildren();
@@ -86,6 +88,8 @@ function choose(id: string | null) {
   if (!ready) return;
   if (id !== part) opened.clear();
   part = id;
+  const seen = stop.parts.find((p) => p.id === id)?.stages;
+  if (seen && !seen.includes(stop.control!.value)) setStage(seen[0]);
   tip.hidden = true;
   $('recenter').hidden = true;
   viewer.select(id);
@@ -102,6 +106,15 @@ function stepPart(d: number) {
 function stepStop(d: number) {
   const list = inTrack(stop.track), next = list[list.indexOf(stop) + d];
   if (next) void go(next);
+}
+
+function setStage(i: number) {
+  stop.control!.value = i;
+  viewer.model?.sim?.set(i);
+  opened.clear();
+  if (part && stop.parts.find((p) => p.id === part)?.stages?.includes(i) === false) return choose(null), drawControl();
+  drawCard();
+  drawControl();
 }
 
 /* ---------- Drawing ---------- */
@@ -164,7 +177,7 @@ function drawCard() {
   const p = stop.parts.find((x) => x.id === part);
   const i = p ? stop.parts.indexOf(p) : -1;
   const list = inTrack(stop.track), next = list[list.indexOf(stop) + 1];
-  const body: Node[] = [];
+  const body: Node[] = [], tale = story(stop);
   if (p) {
     body.push(
       el('button', { className: 'back', textContent: `‹ ${stop.title}`, onclick: () => choose(null) }),
@@ -175,11 +188,20 @@ function drawCard() {
     }
   } else {
     body.push(
-      el('p', { className: 'compare', textContent: stop.size ? `${stop.size}. ${stop.compare}` : stop.compare }),
+      el('p', { className: stop.stages ? 'compare spare' : 'compare', textContent: stop.size ? `${stop.size}. ${stop.compare}` : stop.compare }),
       el('h1', { textContent: stop.title }),
       // On a phone there is no room above the model, so the introduction sits here instead.
-      el('p', { className: 'lead brief', textContent: stop.intro.text }), el('p', { className: 'lead', textContent: stop.text }));
-    if (stop.learn) body.push(learnMore(stop.learn));
+      ...(stop.stages && stop.control!.value > 0 ? [] : [el('p', { className: 'lead brief', textContent: stop.intro.text })]));
+    if (stop.stages) {
+      const at = stop.control!.value, stage = stop.stages[at];
+      body.push(el('h2', { className: 'stage', textContent: `${at + 1}. ${stage.name}` }), el('p', { className: 'lead', textContent: stage.text }),
+        el('ul', { className: 'colours', ariaLabel: 'Colours in the model' }, ...stage.key.map(([hex, label]) => {
+          const dot = el('i');
+          dot.style.background = hex;
+          return el('li', {}, dot, label);
+        })));
+    } else body.push(el('p', { className: 'lead', textContent: tale.text }));
+    if (tale.learn) body.push(learnMore(tale.learn));
     const tabs = el('div', { className: 'tabs' });
     tabs.setAttribute('role', 'tablist');
     for (const [id, name] of LENSES) {
@@ -188,11 +210,11 @@ function drawCard() {
       b.setAttribute('aria-selected', String(id === lens));
       tabs.append(b);
     }
-    const panel = el('div', { className: 'lens' }, el('p', { textContent: stop.lenses[lens] }));
+    const panel = el('div', { className: 'lens' }, el('p', { textContent: tale.lenses[lens] }));
     panel.setAttribute('role', 'tabpanel');
-    if (lens === 'energy') panel.prepend(el('div', { id: 'diagram', className: 'figure' }));
-    const more = stop.lensLearn?.[lens];
-    if (more && more !== stop.learn) panel.append(learnMore(more));
+    if (lens === 'energy' && !stop.stages) panel.prepend(el('div', { id: 'diagram', className: 'figure' }));
+    const more = tale.lensLearn?.[lens];
+    if (more && more !== tale.learn) panel.append(learnMore(more));
     body.push(tabs, panel);
   }
   card.replaceChildren(
@@ -208,7 +230,9 @@ function drawCard() {
 function drawControl() {
   const c = stop.control;
   control.hidden = !c;
+  $('key').hidden = !!stop.stages;
   if (!c) return control.replaceChildren();
+  if (stop.stages) return drawStages(stop.stages.map((x) => x.name), c.value);
   const set = (x: number) => { c.value = x; viewer.model?.sim?.set(x); drawState(); };
   const out = el('output', { id: 'readout' });
   if (c.range) {
@@ -229,6 +253,28 @@ function drawControl() {
     });
     control.replaceChildren(el('div', { className: 'row' }, el('span', { className: 'label', textContent: c.label }), out), group);
   }
+}
+
+/** Numbered stages, with one button that leads through them and on to the next step. */
+function drawStages(list: string[], at: number) {
+  const focus = control.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.act : null;
+  const group = el('div', { className: 'choices' });
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Stage');
+  list.forEach((name, i) => {
+    const b = el('button', { textContent: name, title: i === at ? 'Play again' : '', onclick: () => setStage(i) });
+    b.dataset.act = name;
+    b.setAttribute('aria-pressed', String(i === at));
+    group.append(b);
+  });
+  const track = inTrack(stop.track), after = track[track.indexOf(stop) + 1], last = at === list.length - 1;
+  const next = el('button', { className: 'next', textContent: last ? `Step ${track.indexOf(after) + 1}: ${after.name} ›` : 'Next ›', onclick: () => (last ? void go(after) : setStage(at + 1)) });
+  next.dataset.act = 'next';
+  control.replaceChildren(
+    el('div', { className: 'row' }, el('span', { className: 'label', textContent: `Stage ${at + 1} of ${list.length}` }), el('output', { id: 'readout' })),
+    el('div', { className: 'flow' }, group, next));
+  if (focus) control.querySelector<HTMLElement>(`[data-act="${focus}"]`)?.focus();
+  drawState();
 }
 
 /** Refresh the text and diagram that follow the simulation. */
@@ -308,9 +354,13 @@ $('names').onclick = () => {
   pins.classList.toggle('named', names);
 };
 
-/* Preferences survive a reload. Storage can be blocked, so failures are ignored. */
-const recall = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
-const remember = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
+/* The theme is kept for good. A hidden overview is kept only for this tab, so every new visit starts with it on.
+   Storage can be blocked, so failures are ignored. */
+const saved = (store: () => Storage) => ({
+  get: (key: string) => { try { return store().getItem(key); } catch { return null; } },
+  set: (key: string, value: string) => { try { store().setItem(key, value); } catch { /* not saved */ } },
+});
+const always = saved(() => localStorage), visit = saved(() => sessionStorage);
 
 function setAbout(on: boolean) {
   $('headline').hidden = !on;
@@ -320,7 +370,7 @@ function setAbout(on: boolean) {
   layout();
   if (!part) viewer.reset();
 }
-const toggleAbout = () => { const on = !!$('headline').hidden; setAbout(on); remember('overview', on ? 'on' : 'off'); };
+const toggleAbout = () => { const on = !!$('headline').hidden; setAbout(on); visit.set('overview', on ? 'on' : 'off'); };
 $('about').onclick = toggleAbout;
 $('unabout').onclick = () => { toggleAbout(); $('about').focus(); };
 
@@ -331,9 +381,9 @@ function setDark(on: boolean) {
   viewer.setDark(on);
 }
 const isDark = () => document.documentElement.dataset.theme === 'dark';
-const toggleDark = () => { setDark(!isDark()); remember('theme', isDark() ? 'dark' : 'light'); };
+const toggleDark = () => { setDark(!isDark()); always.set('theme', isDark() ? 'dark' : 'light'); };
 $('theme').onclick = toggleDark;
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!recall('theme')) setDark(e.matches); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!always.get('theme')) setDark(e.matches); });
 
 viewer.onMoved = () => { $('recenter').hidden = false; };
 const recenter = () => { $('recenter').hidden = true; if (part) choose(null); else viewer.reset(); };
@@ -376,5 +426,5 @@ $('view').addEventListener('pointerdown', () => { $('hint').hidden = true; }, { 
 const [first, firstPart] = readAddress();
 stop = first;
 setDark(isDark());
-setAbout(recall('overview') !== 'off');
+setAbout(visit.get('overview') !== 'off');
 void document.fonts.ready.then(() => go(first, firstPart));

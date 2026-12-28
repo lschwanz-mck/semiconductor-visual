@@ -45,7 +45,22 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
       await loaded(page, name);
       await page.waitForFunction(() => [...document.querySelectorAll('#pins button')].every((p) => p.style.transform || p.style.visibility));
       const pins = await page.$$eval('#pins button', (x) => x.map((p) => ({ part: p.dataset.part, seen: p.style.visibility !== 'hidden' && !!p.style.transform })));
-      for (const p of pins) assert.ok(p.seen, `${name}: marker "${p.part}" is missing from the model`);
+      // In a staged process some parts appear only at certain stages, so look through all of them.
+      const stages = await page.$$eval('.flow .choices button', (x) => x.map((b) => b.textContent));
+      const seen = new Set(pins.filter((p) => p.seen).map((p) => p.part)), stories = new Set();
+      for (const stage of stages) {
+        await page.click(`.choices button:text-is("${stage}")`);
+        await page.waitForTimeout(150);
+        for (const p of await page.$$eval('#pins button', (x) => x.filter((b) => b.style.visibility !== 'hidden').map((b) => b.dataset.part))) seen.add(p);
+        for (const tab of ['Chemistry', 'Energy', 'Engineering']) {
+          await page.click(`[role=tab]:text-is("${tab}")`);
+          stories.add(await page.textContent('.lens > p'));
+        }
+        assert.ok((await page.textContent('.stage')).endsWith(stage), `${name}: card should follow stage ${stage}`);
+        assert.ok(await page.textContent('#readout'));
+      }
+      assert.equal(stories.size, stages.length * 3, `${name}: every stage has its own notes`);
+      for (const p of pins) assert.ok(seen.has(p.part), `${name}: marker "${p.part}" is missing from the model`);
       intros.add(await page.textContent('#headline h2'));
       const openTopics = async () => {
         for (const d of await page.$$('.learn')) {
@@ -60,6 +75,8 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
         await page.click('[aria-label="Next part"]');
         await openTopics();
         assert.ok(page.url().endsWith(`/${p.part}`), `${name}: paging should reach ${p.part}`);
+        // Choosing a part moves to a stage where it can be seen.
+        if (stages.length) await page.waitForFunction((id) => document.querySelector(`#pins [data-part="${id}"]`).style.visibility !== 'hidden', p.part);
       }
       const dial = page.locator('#dial');
       if (await dial.count()) {
@@ -70,9 +87,18 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
           assert.ok(text && !/NaN|Infinity/.test(text), `${name}: readout "${text}"`);
         }
       }
-      for (const b of await page.$$('.choices button')) { await b.click(); await page.waitForTimeout(60); assert.ok(await page.textContent('#readout')); }
+      for (const b of await page.$$('#control > .choices button')) { await b.click(); await page.waitForTimeout(60); assert.ok(await page.textContent('#readout')); }
       stops++; parts += pins.length;
     }
+  }
+  // Follow the blue button from bare resist to finished wires.
+  await page.click('#tracks >> text=Make a chip');
+  await loaded(page, 'Grow');
+  await page.locator('#rail > button', { hasText: 'Print' }).click();
+  await loaded(page, 'Print');
+  for (const [next, clicks] of [['Etch', 3], ['Dope', 3], ['Wire', 4], ['Cut and pack', 4]]) {
+    for (let i = 0; i < clicks; i++) await page.click('.next');
+    await loaded(page, next);
   }
   // Dive all the way from board to atom using only the "Zoom in to" buttons.
   await page.click('#tracks >> text=Zoom in');
@@ -93,7 +119,12 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
   await page.reload();
   await loaded(page);
   assert.equal(await theme(), 'dark', 'dark mode is remembered');
-  assert.ok(await page.isHidden('#headline'), 'hidden overview is remembered');
+  assert.ok(await page.isHidden('#headline'), 'hidden overview stays hidden during a visit');
+  const fresh = await context.newPage();
+  await fresh.goto(url);
+  await loaded(fresh);
+  assert.ok(await fresh.isVisible('#headline'), 'a new visit starts with the overview on');
+  await fresh.close();
   await page.keyboard.press('o');
   assert.ok(await page.isVisible('#headline'));
   assert.ok(await page.isHidden('#recenter'));

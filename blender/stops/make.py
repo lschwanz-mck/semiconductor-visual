@@ -54,98 +54,137 @@ def slice_(name):
     return s
 
 
-def print_(name):
-    s = Stop(name, {"mask": (0, 0, 1.2), "wafer": (0, 0, -0.8), "source": (-1.4, 0, 0)}, view=(18, 16))
-    src, m1, mask = Vector((-4.6, 0, 2.6)), Vector((-2.4, 0, 0.9)), Vector((-0.6, 0, 6.6))
-    m2, m3, spot = Vector((1.2, 0, 2.6)), Vector((2.2, 0, 5.2)), Vector((3.0, 0, 0.34))
+# Print, etch, dope and wire all show the same speck of silicon, so each step starts where the last one ended.
+# The tool for each step sits above it, up to CEILING, which keeps the framing identical.
+FINS, FIN, EDGE, DEEP = (-3.6, -1.8, 0, 1.8, 3.6), 0.8, 4.5, 2.8
+FLOOR, TOP, GLASS, CEILING = 1.4, 3.4, 2.4, 8.4
+GAPS = [(-EDGE, FINS[0] - FIN / 2)] + [(x + FIN / 2, x + 1.8 - FIN / 2) for x in FINS[:-1]] + [(FINS[-1] + FIN / 2, EDGE)]
 
-    s.geo("source", "plasma_core").ball(src, 0.3, 24)
-    bowl = s.geo("source", "steel")
+
+def slab(geo, x0, x1, z0, z1, y0=-DEEP, y1=DEEP, bevel=0):
+    return geo.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), bevel)
+
+
+def print_(name):
+    s = Stop(name, {"mask": (0, 0, 0.8), "source": (-0.8, 0, 0), "stencil": (0, 0, 0.5), "exposed": (0, 0, 0.5), "silicon": (0, 0, -0.6)})
+    slab(s.geo("silicon", "silicon"), -EDGE, EDGE, 0, TOP)
+    keep = s.geo("stencil", "resist", "film", (0, 0, TOP))
+    for x in FINS:
+        slab(keep, x - FIN / 2, x + FIN / 2, TOP, TOP + 0.5)
+    lit = s.geo("exposed", "resist", "film", (0, 0, TOP))
+    for x0, x1 in GAPS:
+        slab(lit, x0, x1, TOP, TOP + 0.5)
+
+    src, m1, mask = Vector((-4.2, 0, 6.7)), Vector((-3.1, 0, 5.2)), Vector((-2.4, 0, 8.1))
+    m2, m3 = Vector((-1.2, 0, 5.9)), Vector((2.4, 0, 7.7))
+    s.geo("source", "plasma_core", "optics").ball(src, 0.18, 24)
+    bowl = s.geo("source", "steel", "optics")
     n = len(bowl.verts)
-    bowl.lathe([(0, -0.95)] + [(1.05 * math.sin(math.radians(t)), -0.95 * math.cos(math.radians(t))) for t in range(10, 81, 10)]
-               + [(1.15 * math.sin(math.radians(t)), -1.05 * math.cos(math.radians(t))) for t in range(80, 9, -10)] + [(0, -1.05)], segs=40)
+    ring = [math.radians(t) for t in range(10, 81, 10)]
+    bowl.lathe([(0, -0.57)] + [(0.63 * math.sin(t), -0.57 * math.cos(t)) for t in ring]
+               + [(0.69 * math.sin(t), -0.63 * math.cos(t)) for t in reversed(ring)] + [(0, -0.63)], segs=40)
     turn = (m1 - src).to_track_quat("Z", "Y").to_matrix()
     for i in range(n, len(bowl.verts)):
         bowl.verts[i] = turn @ bowl.verts[i] + src
-
-    mirrors, backs = s.geo("mirrors", "wafer"), s.geo("mirrors", "graphite")
-    for a, p, b, r in ((src, m1, mask, 0.62), (mask, m2, m3, 0.7), (m2, m3, spot, 0.6)):
+    mirrors, backs = s.geo("mirrors", "wafer", "optics"), s.geo("mirrors", "graphite", "optics")
+    for a, p, b, r in ((src, m1, mask, 0.42), (mask, m2, m3, 0.42), (m2, m3, Vector((0, 0, TOP)), 0.55)):
         normal = ((a - p).normalized() + (b - p).normalized()).normalized()
-        mirrors.rod(p - normal * 0.1, p - normal * 0.02, r, segs=40)
-        backs.rod(p - normal * 0.3, p - normal * 0.1, r * 0.9, segs=40)
-
-    s.geo("mask", "graphite").box((mask.x, 0, mask.z + 0.2), (2.6, 2.6, 0.26), 0.04)
-    s.geo("mask", "wafer").box((mask.x, 0, mask.z + 0.04), (2.2, 2.2, 0.06), 0.01)
-    pattern = s.geo("mask", "line")
-    for i in range(8):
-        for j in range(8):
-            if s.rng.random() < 0.55:
-                pattern.box((mask.x - 0.88 + i * 0.25, -0.88 + j * 0.25, mask.z), (0.23, 0.12, 0.03), 0)
-    beam = s.geo("beam", "beam")
-    for p, q, r0, r1 in ((src, m1, 0.2, 0.42), (m1, mask, 0.42, 0.5), (mask, m2, 0.5, 0.42), (m2, m3, 0.42, 0.34), (m3, spot, 0.34, 0.12)):
+        mirrors.rod(p - normal * 0.07, p, r, segs=40)
+        backs.rod(p - normal * 0.2, p - normal * 0.07, r * 0.9, segs=40)
+    # Dark bars run right through the plate so the pattern can be read from above.
+    slab(s.geo("mask", "glass", "optics"), mask.x - 0.95, mask.x + 0.95, mask.z, mask.z + 0.18, -0.8, 0.8, 0.02)
+    bars = s.geo("mask", "line", "optics")
+    for x in FINS:
+        slab(bars, mask.x + x * 0.2 - 0.08, mask.x + x * 0.2 + 0.08, mask.z - 0.03, CEILING - 0.08, -0.7, 0.7)
+    beam = s.geo("beam", "beam", "optics")
+    for p, q, r0, r1 in ((src, m1, 0.12, 0.26), (m1, mask, 0.26, 0.34), (mask, m2, 0.34, 0.26), (m2, m3, 0.26, 0.3)):
         beam.rod(p, q, r0, r1, 28)
-    s.geo("wafer", "graphite").box((3.0, 0, -0.05), (4.4, 4.4, 0.4), 0.06)
-    s.geo("wafer", "wafer").cyl((3.0, 0, 0.21), 2.0, 0.08, segs=96)
-    dies(s.geo("wafer", "resist"), (3.0, 0), 2.0, 0.42, 0.258)
+    sheets = s.geo("beam", "beam_soft", "optics")
+    for x0, x1 in GAPS:
+        c, w, z = m3.x + (x0 + x1) * 0.03, 0.03, m3.z - 0.05
+        sheets.add([(c - w, -0.3, z), (c + w, -0.3, z), (c + w, 0.3, z), (c - w, 0.3, z),
+                    (x0, -DEEP, TOP + 0.5), (x1, -DEEP, TOP + 0.5), (x1, DEEP, TOP + 0.5), (x0, DEEP, TOP + 0.5)],
+                   [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    s.pin.update(stencil=(0, -1.6, TOP + 0.5), exposed=(2.7, -1.6, TOP + 0.5), silicon=(0.9, -DEEP, 1.6), beam=(1.7, -0.5, 6.1))
     return s
 
 
 def etch(name):
-    s = Stop(name, {"mask": (0, 0, 1.4), "plasma": (0, 0, 1.2)})
-    s.geo("silicon", "silicon").box((0, 0, 0.7), (9, 5.6, 1.4), 0.03)
-    ridge, mask = s.geo("ridges", "silicon"), s.geo("mask", "resist")
-    pitch, w = 1.72, 0.8
-    for i in range(6):
-        x = (i - 2.5) * pitch
-        w2 = w if 0 < i < 5 else 0.4
-        x2 = x if 0 < i < 5 else math.copysign(4.3, x)
-        ridge.box((x2, 0, 2.4), (w2, 5.6, 2.0), 0)
-        mask.box((x2, 0, 3.65), (w2, 5.6, 0.5), 0.03)
-        if i < 5:
-            a = x + w / 2 if i else -4.1
-            b = x + pitch - w / 2 if i < 4 else 4.1
-            s.geo("trench", "silicon_dark", "trench", origin=((a + b) / 2, 0, 1.4)).box(((a + b) / 2, 0, 2.4), (b - a - 0.01, 5.58, 2.0), 0)
-    s.geo("plasma", "plasma").box((0, 0, 7.1), (9, 5.6, 1.3), 0.3)
+    s = Stop(name, {"mask": (0, 0, 0.9), "plasma": (0, 0, 0.6), "silicon": (0, 0, -0.6)})
+    slab(s.geo("silicon", "silicon"), -EDGE, EDGE, 0, FLOOR)
+    ridge, mask, trench = s.geo("ridges", "silicon"), s.geo("mask", "resist", "stencil", (0, 0, TOP)), s.geo("trench", "silicon", "trench", (0, 0, FLOOR))
+    for x in FINS:
+        slab(ridge, x - FIN / 2, x + FIN / 2, FLOOR, TOP)
+        slab(mask, x - FIN / 2, x + FIN / 2, TOP, TOP + 0.5)
+    for x0, x1 in GAPS:
+        slab(trench, x0, x1, FLOOR, TOP)
+    slab(s.geo("plasma", "plasma", "plasma"), -EDGE, EDGE, 7.2, CEILING, bevel=0.3)
+    s.pin.update(mask=(0, -1.6, TOP + 0.5), ridges=(1.8, -DEEP, 2.7), trench=(-0.9, -DEEP, 2.2), silicon=(0.9, -DEEP, 0.7), plasma=(0, -DEEP, 7.8))
     return s
 
 
+def transistors(s, parts):
+    """Fins, insulation and gate. `parts` names the part each belongs to."""
+    body = s.geo(parts["body"], "silicon", "body")
+    slab(body, -EDGE, EDGE, 0, FLOOR)
+    fill = s.geo(parts["isolation"], "oxide_solid", "fill", (0, 0, FLOOR))
+    film = s.geo(parts["oxide"], "spacer_solid", "film", (0, 0, GLASS))
+    for x in FINS:
+        slab(body, x - FIN / 2, x + FIN / 2, FLOOR, TOP)
+        slab(film, x - FIN / 2 - 0.09, x + FIN / 2 + 0.09, GLASS, TOP + 0.09, -0.8, 0.8)
+    for x0, x1 in GAPS:
+        slab(fill, x0, x1, FLOOR, GLASS)
+    slab(s.geo(parts["gate"], "gate", "gate", (0, 0, GLASS)), -EDGE, EDGE, GLASS + 0.01, 4.2, -0.65, 0.65, 0.03)
+    return s.geo(parts["regions"], parts["doped"], "dose")
+
+
 def dope(name):
-    s = Stop(name, {"gate": (0, 0, 1.7), "oxide": (0, 0, 0.8), "regions": (0, 0, 0.0), "isolation": (0, 0, -0.8), "body": (0, 0, -1.6)})
-    s.geo("body", "ptype_light").prism(
-        [(-3.6, 0), (3.6, 0), (3.6, 2.2), (3.4, 2.2), (3.4, 1.35), (3.1, 1.0), (1.4, 1.0), (1.05, 1.35), (1.05, 2.2),
-         (-1.05, 2.2), (-1.05, 1.35), (-1.4, 1.0), (-3.1, 1.0), (-3.4, 1.35), (-3.4, 2.2), (-3.6, 2.2)], -2.6, 2.6, axis="y")
-    for k in (-1, 1):
-        s.geo("regions", "ntype", "dose").prism(
-            [(k * x, z) for x, z in ((3.4, 2.2), (3.4, 1.35), (3.1, 1.0), (1.4, 1.0), (1.05, 1.35), (1.05, 2.2))], -2.6, 2.6, axis="y")
-        s.geo("isolation", "oxide_solid").box((k * 4.1, 0, 1.1), (0.98, 5.2, 2.24), 0.03)
-    s.geo("oxide", "oxide_solid").box((0, 0, 2.27), (2.1, 5.2, 0.13), 0)
-    s.geo("gate", "gate").box((0, 0, 3.05), (2.1, 5.2, 1.4), 0.05)
+    s = Stop(name, {"gate": (0, 0, 1.6), "oxide": (0, 0, 0.9), "ions": (0, 0, 0.6), "isolation": (0, -1.4, 0), "body": (0, 0, -0.6)})
+    ends = transistors(s, dict(body="body", isolation="isolation", oxide="oxide", gate="gate", regions="regions", doped="silicon"))
+    for x in FINS:
+        for y0, y1 in ((-DEEP - 0.01, -0.81), (0.81, DEEP + 0.01)):
+            slab(ends, x - FIN / 2 - 0.01, x + FIN / 2 + 0.01, GLASS, TOP + 0.01, y0, y1)
+    slab(s.geo("ions", "ions", "ions"), -EDGE, EDGE, 7.8, CEILING, bevel=0.2)
+    s.pin.update(gate=(0, -0.3, 4.2), oxide=(1.8, -0.78, TOP + 0.08), regions=(0, -1.9, TOP), isolation=(0.9, -DEEP, 1.9), body=(-0.9, -DEEP, 0.7), ions=(0, -DEEP, 8.1))
     return s
 
 
 def wire(name):
-    s = Stop(name, {"pad": (0, 0, 1.6), "copper": (0, 0, 1.6), "liner": (0, 0, 0.8), "below": (0, 0, -1.2)})
-    ins, lin, cu = s.geo("insulator", "oxide_solid"), s.geo("liner", "nitride", "liner"), s.geo("copper", "copper", "lines")
-    t, half = 0.09, 0.55
-    outline, tops = [(-4.5, 0)], []
-    for i in range(4):
-        c = (i - 1.5) * 2.1
-        deep = i in (0, 2)
-        z = 1.2
-        outline += [(c - half, 2.8), (c - half, z), (c + half, z), (c + half, 2.8)]
-        lin.prism([(c - half, 2.8), (c - half, z), (c + half, z), (c + half, 2.8), (c + half - t, 2.8), (c + half - t, z + t),
-                   (c - half + t, z + t), (c - half + t, 2.8)], -2.6, 2.6, axis="y")
-        cu.box((c, 0, (z + t + 2.8) / 2), (2 * (half - t), 5.2, 2.8 - z - t), 0)
-        tops.append(c)
-        if deep:
-            s.geo("below", "copper_dark").cyl((c, -1.6, 0.1), 0.3, 2.18, segs=24)
-    outline = [(-4.5, 0), (-4.5, 2.8)] + outline[1:] + [(4.5, 2.8), (4.5, 0)]
-    ins.prism(outline, -2.6, 2.6, axis="y")
-    s.geo("below", "silicon").box((0, 0, -0.5), (9, 5.2, 0.98), 0.03)
-    s.geo("copper", "copper", "over").box((0, 0, 3.12), (9, 5.2, 0.62), 0.08)
-    s.geo("pad", "steel", "pad").cyl((0, 0, 5.5), 2.9, 0.5, segs=64)
-    s.geo("pad", "graphite", "pad").cyl((0, 0, 5.1), 3.0, 0.3, segs=64)
-    s.geo("pad", "steel", "pad").cyl((0, 0, 6.2), 0.4, 1.0, segs=32)
+    s = Stop(name, {"pad": (0, 0, 1.0), "stencil": (0, 0, 1.6), "copper": (0, 0, 1.4), "liner": (0, 0, 0.7), "below": (0, 0, -0.6)})
+    ends = transistors(s, dict.fromkeys(("body", "isolation", "oxide", "gate", "regions"), "below") | {"doped": "ntype"})
+    for x in FINS:
+        for y0, y1 in ((-DEEP - 0.01, -0.81), (0.81, DEEP + 0.01)):
+            slab(ends, x - FIN / 2 - 0.01, x + FIN / 2 + 0.01, GLASS, TOP + 0.01, y0, y1)
+    # The insulator stops short at the front and right, so the transistors stay in view.
+    front, right, t, half, low, high = -1.5, 2.8, 0.09, 0.5, 4.7, 6.0
+    lines = FINS[:4]
+    # Everything that rises with the insulator is scaled from the same height.
+    base = (0, 0, GLASS)
+    ins, plug = s.geo("insulator", "glass", "cover", base), s.geo("insulator", "glass", "plug", base)
+    lin, cu = s.geo("liner", "nitride", "liner"), s.geo("copper", "copper", "lines", (0, 0, low + t))
+    hole, via, over = s.geo("insulator", "line", "hole"), s.geo("vias", "tungsten", "via"), s.geo("copper", "copper", "over", (0, 0, high))
+    mask = s.geo("stencil", "resist", "stencil", (0, 0, high))
+    outline, edge = [(-EDGE, GLASS), (-EDGE, high)], -EDGE
+    for x in lines:
+        outline += [(x - half, high), (x - half, low), (x + half, low), (x + half, high)]
+        slab(plug, x - half, x + half, low, high, front, DEEP)
+        lin.prism([(x - half, high), (x - half, low), (x + half, low), (x + half, high), (x + half - t, high), (x + half - t, low + t),
+                   (x - half + t, low + t), (x - half + t, high)], front - 0.005, DEEP, axis="y")
+        slab(cu, x - half + t, x + half - t, low + t, high, front - 0.005, DEEP)
+        slab(hole, x - 0.2, x + 0.2, TOP + 0.02, low, front - 0.015, front + 0.4)
+        slab(via, x - 0.2, x + 0.2, TOP + 0.02, low, front - 0.03, front + 0.4)
+        slab(mask, edge, x - half, high, high + 0.35, front, DEEP)
+        edge = x + half
+    slab(mask, edge, right, high, high + 0.35, front, DEEP)
+    ins.prism(outline + [(right, high), (right, GLASS)], front, DEEP, axis="y")
+    slab(over, -EDGE, right, high, high + 0.45, front, DEEP, 0.05)
+    c = (-0.85, 0.65, high)
+    s.geo("pad", "graphite", "pad", c).cyl((c[0], c[1], high + 0.13), 1.15, 0.22, segs=64)
+    head = s.geo("pad", "steel", "pad", c)
+    head.cyl((c[0], c[1], high + 0.45), 1.1, 0.42, segs=64)
+    head.cyl((c[0], c[1], (high + 0.6 + CEILING) / 2), 0.22, CEILING - high - 0.6, segs=32)
+    s.pin.update(insulator=(-0.9, front, 5.3), liner=(-1.35, front, 5.4), copper=(0, front, 5.4), vias=(0, front, 4.1), stencil=(0.9, -1.0, high + 0.35),
+                 below=(1.8, -2.1, TOP), pad=(c[0], c[1] - 1.1, high + 0.45))
     return s
 
 
