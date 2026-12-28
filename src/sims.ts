@@ -1,0 +1,487 @@
+import * as THREE from 'three';
+import { B, glow, type Model } from './viewer';
+
+export const BLUE = 0x0f3ad6, RED = 0xc4290c, VIOLET = 0x8a5cf0, SUN = 0xf2a900;
+
+export interface Sim {
+  group: THREE.Group;
+  set(value: number): void;
+  tick(dt: number, time: number): void;
+  /** One short line describing the current state. */
+  readout?(): string;
+  /** SVG for the Energy tab. */
+  diagram?(): string;
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+const color = (hex: string | number) => new THREE.Color(hex);
+const v = new THREE.Vector3(), mtx = new THREE.Matrix4();
+
+/** Instanced dots. Each has a phase `u` in 0..1 and random seeds; `at` turns those into a position. */
+class Dots {
+  mesh: THREE.InstancedMesh;
+  u: Float32Array;
+  seeds: number[][];
+  /** Fraction of dots drawn. */
+  share = 1;
+  speed = 1;
+
+  constructor(group: THREE.Group, count: number, hex: number, radius: number,
+    public at: (u: number, s: number[], out: THREE.Vector3, time: number) => void) {
+    const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.35, emissive: hex, emissiveIntensity: 0.35 });
+    this.mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(radius, 14, 10), mat, count);
+    this.mesh.frustumCulled = false;
+    this.u = Float32Array.from({ length: count }, () => Math.random());
+    this.seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random(), rand(0.75, 1.25)]);
+    group.add(this.mesh);
+  }
+
+  tick(dt: number, time: number) {
+    const n = this.u.length, live = Math.round(n * this.share);
+    for (let i = 0; i < live; i++) {
+      this.u[i] = (this.u[i] + dt * this.speed * this.seeds[i][3] + 1) % 1;
+      this.at(this.u[i], this.seeds[i], v, time);
+      // Grow in and shrink out so dots never pop at the ends of a path.
+      const s = clamp(Math.min(this.u[i], 1 - this.u[i]) * 14, 0.01, 1);
+      this.mesh.setMatrixAt(i, mtx.makeScale(s, s, s).setPosition(v));
+    }
+    this.mesh.count = live;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** Slow random-looking drift that stays within ±1. */
+const drift = (seed: number, time: number, k: number) => Math.sin(time * (0.7 + seed) + seed * 40 + k * 2.1);
+
+function base(model: Model) {
+  const group = new THREE.Group();
+  model.root.add(group);
+  return group;
+}
+
+/* ---------- Energy diagrams ---------- */
+
+const W = 280, H = 118;
+const svg = (label: string, body: string) =>
+  `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${body}</svg>`;
+const line = (d: string, cls = 'band') => `<path class="${cls}" d="${d}"/>`;
+const text = (x: number, y: number, s: string, anchor = 'start') => `<text x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
+const dot = (x: number, y: number, cls = 'e') => `<circle class="${cls}" cx="${x}" cy="${y}" r="4"/>`;
+
+export function wavelengthColor(nm: number) {
+  const stops: [number, string][] = [[400, '#6a2cf0'], [440, '#3b3df5'], [470, '#1f6bff'], [495, '#00b3c8'], [525, '#12b04a'],
+    [565, '#9cc21a'], [585, '#f0b400'], [605, '#f57c1a'], [635, '#ee3a24'], [700, '#c8201c']];
+  for (let i = 1; i < stops.length; i++) {
+    if (nm <= stops[i][0]) {
+      const [a, ca] = stops[i - 1], [b, cb] = stops[i];
+      return color(ca).lerp(color(cb), clamp((nm - a) / (b - a), 0, 1));
+    }
+  }
+  return color(stops[stops.length - 1][1]);
+}
+
+const hue = (nm: number) => (nm < 450 ? 'violet' : nm < 490 ? 'blue' : nm < 510 ? 'cyan' : nm < 565 ? 'green' : nm < 590 ? 'yellow' : nm < 620 ? 'orange' : 'red');
+
+export const SIMS: Record<string, (m: Model) => Sim> = {
+  transistor(m) {
+    const group = base(m);
+    const channel = m.pieces.find((p) => p.part === 'channel')!;
+    const off = channel.mat.color.clone(), on = color('#7398f3');
+    let vg = 0, current = 0;
+    const flow = new Dots(group, 60, BLUE, 0.095, (u, s, out) => {
+      const x = lerp(-4.1, 4.1, u);
+      out.copy(B(x, (s[0] - 0.5) * 0.98, 1.3 + s[1] * 1.6));
+      // Carriers hug the fin surface under the gate, where the field is strongest.
+      if (Math.abs(x) < 0.95) out.z = Math.sign(s[0] - 0.5 || 1) * -0.47;
+    });
+    const wait = new Dots(group, 26, BLUE, 0.095, (_u, s, out, t) => {
+      const side = s[2] > 0.5 ? 1 : -1;
+      out.copy(B(side * (2.4 + drift(s[0], t, 0) * 1.1), Math.sign(s[1] - 0.5) * (0.98 + 0.02 * s[0]), 1.95 + drift(s[1], t, 1) * 0.25));
+    });
+    wait.speed = 0.12;
+    return {
+      group,
+      set(x) {
+        vg = x;
+        current = clamp((x - 0.35) / 0.65, 0, 1);
+        flow.share = current > 0 ? 0.12 + 0.88 * current : 0;
+        flow.speed = 0.12 + 0.3 * current;
+        channel.mat.color.copy(off).lerp(on, clamp(current * 1.3, 0, 0.9));
+      },
+      tick(dt, t) { flow.tick(dt, t); wait.tick(dt, t); },
+      readout: () => `${vg.toFixed(2)} V. ${current === 0 ? 'Off: almost no current' : current < 0.4 ? 'Turning on' : 'On: current flows'}`,
+      diagram() {
+        const top = lerp(26, 74, clamp(vg / 0.75, 0, 1));
+        const run = current > 0;
+        return svg('Energy hill between source and drain',
+          (run ? line('M88 74 C102 74 100 26 114 26 H166 C180 26 178 96 192 96', 'gap') : '') +
+          line(`M8 74 H88 C102 74 100 ${top} 114 ${top} H166 C180 ${top} 178 96 192 96 H272`) +
+          dot(30, 66) + dot(50, 66) + dot(70, 66) + (run ? dot(128, top - 8) + dot(152, top - 8) + dot(214, 88) + dot(240, 88) : '') +
+          text(8, 112, 'Source') + text(140, 112, run ? 'Hill lowered' : 'Hill blocks', 'middle') + text(272, 112, 'Drain', 'end'));
+      },
+    };
+  },
+
+  crystal(m) {
+    const group = base(m);
+    const dopant = m.tagged('dopant')[0];
+    const plain = dopant.mat.color.clone();
+    let mode = 0;
+    // Free carriers wander through the open space of the lattice.
+    const wander = (_u: number, s: number[], out: THREE.Vector3, t: number) => {
+      const k = t * 0.55;
+      out.copy(B(drift(s[0], k, 0) * 2.9, drift(s[1], k, 1) * 2.9, 3.2 + drift(s[2], k, 2) * 2.9));
+    };
+    const electrons = new Dots(group, 5, BLUE, 0.15, wander);
+    const holes = new Dots(group, 5, RED, 0.15, wander);
+    electrons.speed = holes.speed = 0.02;
+    return {
+      group,
+      set(x) {
+        mode = x;
+        electrons.share = x === 1 ? 1 : 0;
+        holes.share = x === 2 ? 1 : 0;
+        dopant.mat.color.copy(x === 0 ? plain : color(x === 1 ? '#3468f0' : '#e8573a'));
+        glow(dopant, dopant.mat.color, x === 0 ? 0 : 0.35);
+        dopant.pivot.scale.setScalar(x === 0 ? 0.92 : x === 1 ? 1.12 : 0.86);
+      },
+      tick(dt, t) { electrons.tick(dt, t); holes.tick(dt, t); },
+      readout: () => ['Almost no free charge', 'Spare electron: n-type', 'Missing electron: p-type'][mode],
+      diagram() {
+        return svg('Energy bands of silicon',
+          `<rect class="zone" x="30" y="6" width="242" height="24"/><rect class="zone full" x="30" y="82" width="242" height="24"/>` +
+          text(36, 22, 'Free to move') + text(36, 98, 'Held in bonds') +
+          (mode === 1 ? line('M150 40 H262', 'level n') + [190, 214, 238].map((x) => dot(x, 20)).join('') + text(146, 44, 'Phosphorus', 'end') : '') +
+          (mode === 2 ? line('M150 72 H262', 'level p') + [190, 214, 238].map((x) => dot(x, 93, 'h')).join('') + text(146, 76, 'Boron', 'end') : '') +
+          (mode === 0 ? line('M160 80 V34', 'gap') + text(168, 61, '1.12 eV gap') : ''));
+      },
+    };
+  },
+
+  atom(m) {
+    const group = base(m);
+    const c = B(0, 0, 3.4);
+    for (const [r, n, speed, part] of [[1.35, 2, 0.12, 0], [2.35, 8, 0.075, 0], [3.7, 4, 0.045, 1]] as const) {
+      const ring = new THREE.InstancedMesh(new THREE.SphereGeometry(part ? 0.17 : 0.12, 20, 14),
+        new THREE.MeshStandardMaterial({ color: part ? BLUE : 0x8b979d, roughness: 0.35 }), n);
+      ring.userData = { r, n, speed };
+      ring.frustumCulled = false;
+      group.add(ring);
+    }
+    return {
+      group,
+      set() {},
+      tick(_dt, t) {
+        for (const o of group.children) {
+          const ring = o as THREE.InstancedMesh, { r, n, speed } = ring.userData;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n + t * speed) * Math.PI * 2;
+            ring.setMatrixAt(i, mtx.makeTranslation(c.x + r * Math.cos(a), c.y, c.z + r * Math.sin(a)));
+          }
+          ring.instanceMatrix.needsUpdate = true;
+        }
+      },
+    };
+  },
+
+  grow(m) {
+    const group = base(m);
+    return { group, set() {}, tick(dt) { for (const p of m.tagged('spin')) p.mesh.parent!.rotation.y += dt * 0.5; } };
+  },
+
+  print(m) {
+    const group = base(m);
+    const path = [B(-4.6, 0, 2.6), B(-2.4, 0, 0.9), B(-0.6, 0, 6.6), B(1.2, 0, 2.6), B(2.2, 0, 5.2), B(3, 0, 0.3)];
+    const len = path.slice(1).map((p, i) => p.distanceTo(path[i]));
+    const total = len.reduce((a, b) => a + b);
+    const dots = new Dots(group, 34, VIOLET, 0.06, (u, s, out) => {
+      let d = u * total, i = 0;
+      while (i < len.length - 1 && d > len[i]) d -= len[i++];
+      out.lerpVectors(path[i], path[i + 1], d / len[i]);
+      const w = 0.25 * (1 - u * 0.8);
+      out.x += (s[0] - 0.5) * w; out.z += (s[1] - 0.5) * w;
+    });
+    dots.speed = 0.16;
+    return { group, set() {}, tick(dt, t) { dots.tick(dt, t); } };
+  },
+
+  etch(m) {
+    const group = base(m);
+    let depth = 0;
+    const ions = new Dots(group, 70, VIOLET, 0.075, (u, s, out) => {
+      const x = (Math.floor(s[0] * 5) - 2) * 1.72 + (s[2] - 0.5) * 0.6;
+      out.copy(B(x, (s[1] - 0.5) * 5, lerp(6.6, 1.5 + 2 * (1 - depth), u)));
+    });
+    ions.speed = 0.7;
+    return {
+      group,
+      set(x) {
+        depth = x;
+        for (const p of m.tagged('trench')) { p.pivot.scale.y = Math.max(0.001, 1 - x); p.mesh.visible = x < 0.995; }
+        ions.share = x > 0 && x < 1 ? 1 : 0;
+      },
+      tick(dt, t) { ions.tick(dt, t); },
+      readout: () => (depth === 0 ? 'Ready to etch' : depth === 1 ? 'Done: stop here' : `${Math.round(depth * 100)}% of target depth`),
+    };
+  },
+
+  dope(m) {
+    const group = base(m);
+    const from = color('#f3c4b6'), to = color('#7398f3');
+    let dose = 0;
+    const ions = new Dots(group, 90, BLUE, 0.07, (u, s, out) => {
+      const x = (s[0] - 0.5) * 6.6;
+      out.copy(B(x, (s[1] - 0.5) * 5, lerp(7.6, Math.abs(x) < 1.1 ? 3.85 : 2.3, u)));
+    });
+    ions.speed = 0.75;
+    return {
+      group,
+      set(x) {
+        dose = x;
+        for (const p of m.tagged('dose')) p.mat.color.copy(from).lerp(to, Math.sqrt(x));
+        ions.share = x;
+      },
+      tick(dt, t) { ions.tick(dt, t); },
+      readout: () => (dose === 0 ? 'Still p-type' : dose < 0.35 ? 'Starting to turn n-type' : 'n-type: source and drain formed'),
+    };
+  },
+
+  wire(m) {
+    const group = base(m);
+    let step = 0;
+    return {
+      group,
+      set(x) {
+        step = x;
+        const show = (tag: string, on: boolean) => { for (const p of m.tagged(tag)) p.mesh.visible = on; };
+        show('liner', x > 0); show('lines', x > 0); show('over', x === 1); show('pad', x === 2);
+      },
+      tick(dt) { for (const p of m.tagged('pad')) p.pivot.rotation.y += dt * 1.6; },
+      readout: () => ['Trenches etched in the insulator', 'Barrier, then too much copper', 'Flat: copper only in the trenches'][step],
+    };
+  },
+
+  diode(m) {
+    const group = base(m);
+    const zone = m.tagged('depletion')[0];
+    let volts = 0, width = 1, current = 0;
+    const z = 1.5;
+    const side = (k: number) => (_u: number, s: number[], out: THREE.Vector3, t: number) => {
+      const lo = width / 2 + 0.12;
+      const x = lo + ((drift(s[0], t * 0.5, 0) + 1) / 2) * (3.7 - lo);
+      // Kept on the front and top faces, where they can be seen.
+      out.copy(s[2] > 0.45 ? B(k * x, -1.24, z + (s[1] - 0.5) * 2.1) : B(k * x, (s[1] - 0.5) * 2.1, z + 1.24));
+    };
+    const stream = (k: number) => (u: number, s: number[], out: THREE.Vector3) => {
+      const x = k * lerp(3.7, -0.35 * s[3], u);
+      out.copy(s[2] > 0.45 ? B(x, -1.24, z + (s[1] - 0.5) * 2.1) : B(x, (s[1] - 0.5) * 2.1, z + 1.24));
+    };
+    const restN = new Dots(group, 34, BLUE, 0.085, side(1)), restP = new Dots(group, 34, RED, 0.085, side(-1));
+    const flowN = new Dots(group, 40, BLUE, 0.085, stream(1)), flowP = new Dots(group, 40, RED, 0.085, stream(-1));
+    restN.speed = restP.speed = 0.05;
+    return {
+      group,
+      set(x) {
+        volts = x;
+        width = 1.1 * Math.sqrt(Math.max(0.02, 1 - x / 0.8));
+        current = clamp((x - 0.55) / 0.3, 0, 1);
+        zone.pivot.scale.x = Math.max(0.05, width);
+        restN.share = restP.share = 1 - current * 0.8;
+        flowN.share = flowP.share = current;
+        flowN.speed = flowP.speed = 0.15 + current * 0.3;
+      },
+      tick(dt, t) { for (const d of [restN, restP, flowN, flowP]) d.tick(dt, t); },
+      readout: () => `${volts.toFixed(2).replace('-', '−')} V. ${current > 0 ? 'Conducting' : volts < -0.02 ? 'Blocking: wider zone' : 'Blocked'}`,
+      diagram() {
+        const step = clamp(30 * (0.75 - volts) + 4, 3, 58), y = 40 + step;
+        return svg('Energy step at the junction',
+          line(`M8 40 H110 C140 40 140 ${y} 170 ${y} H272`) +
+          [190, 212, 234, 256].map((x) => dot(x, y - 8)).join('') + (current > 0 ? dot(96, 32) + dot(72, 32) : '') +
+          text(8, 114, 'p-type') + text(272, 114, 'n-type', 'end') +
+          text(8, 22, current > 0 ? 'Low step: electrons cross' : 'High step: electrons stay put'));
+      },
+    };
+  },
+
+  logic(m) {
+    const group = base(m);
+    const lamp = m.tagged('lamp')[0], input = m.tagged('input'), output = m.tagged('output');
+    const channels = m.pieces.filter((p) => p.part === 'pmos' || p.part === 'nmos');
+    const own = new Map(channels.map((p) => [p, p.mat.color.clone()]));
+    const amber = color('#ffb11a'), idle = color('#8a7a58'), lit = color('#ffc21a'), dark = color('#59646a'), grey = color('#b4bcc0');
+    let x = 0;
+    return {
+      group,
+      set(value) {
+        x = value;
+        for (const p of input) { p.mat.color.copy(x ? amber : idle); glow(p, amber, x ? 0.35 : 0); }
+        const on = x === 0;
+        lamp.mat.color.copy(on ? lit : dark);
+        glow(lamp, lit, on ? 1 : 0);
+        for (const p of output) glow(p, lit, on ? 0.18 : 0);
+        for (const p of channels) {
+          const active = (p.part === 'pmos') === on;
+          p.mat.color.copy(own.get(p)!);
+          if (!active) p.mat.color.lerp(grey, 0.72);
+        }
+      },
+      tick() {},
+      readout: () => (x ? 'Input 1, output 0: joined to ground' : 'Input 0, output 1: joined to power'),
+    };
+  },
+
+  memory(m) {
+    const group = base(m);
+    const gate = m.tagged('wordline')[0];
+    let action = 0, charge = 0.1, flash = 0;
+    const dots = new Dots(group, 80, RED, 0.085, (_u, s, out, t) => {
+      const r = 0.72 * Math.sqrt(s[0]), a = s[1] * 6.283 + t * 0.2 * (s[2] - 0.5);
+      out.copy(B(1.6 + r * Math.cos(a), r * Math.sin(a), 1.6 + s[2] * 5 + drift(s[0], t, 1) * 0.06));
+    });
+    dots.speed = 0.05;
+    return {
+      group,
+      set(x) { action = x; if (x === 1 && charge < 0.5) charge = Math.min(charge, 0.02); },
+      tick(dt, t) {
+        flash = Math.max(0, flash - dt * 1.5);
+        if (action === 0) charge += (1 - charge) * (1 - Math.exp(-dt * 3));
+        else if (action === 2) charge *= Math.exp(-dt * 4);
+        else if (charge > 0.5) {
+          charge -= dt * 0.07;
+          if (charge < 0.65) { charge = 1; flash = 1; }
+        }
+        glow(gate, gate.mat.color, action !== 1 ? 0.45 : flash * 0.7);
+        dots.share = charge;
+        dots.tick(dt, t);
+      },
+      readout: () => {
+        const bit = charge > 0.5 ? 1 : 0;
+        if (action === 1) return flash > 0.1 ? 'Refreshed: charge topped up' : bit ? `Leaking: ${Math.round(charge * 100)}% left, still a 1` : 'Empty: holds a 0';
+        return action === 0 ? 'Gate open: charge flows in' : 'Gate open: charge drains out';
+      },
+    };
+  },
+
+  storage(m) {
+    const group = base(m);
+    const sel = m.tagged('selected')[0];
+    let trapped = 0, goal = 0;
+    const dots = new Dots(group, 46, BLUE, 0.06, (_u, s, out, t) => {
+      const a = lerp(0.06, 3.08, s[1]);
+      const r = lerp(0.64, 1.12, clamp(trapped * 1.6 - s[0] * 0.6, 0, 1));
+      const x = r * Math.cos(a), front = s[2] > 0.5;
+      const z = 3.9 + (s[3] - 1) * 1.05 + drift(s[0], t, 0) * 0.02;
+      // Half the dots sit on the cut face so the layer they occupy is obvious.
+      out.copy(front ? B(Math.sign(x) * (r + (s[0] - 0.5) * 0.14), -0.04, z) : B(x, r * Math.sin(a), z));
+    });
+    dots.speed = 0.01;
+    return {
+      group,
+      set(x) { goal = x === 0 ? 1 : 0; },
+      tick(dt, t) {
+        trapped += (goal - trapped) * (1 - Math.exp(-dt * 2.2));
+        glow(sel, sel.mat.color, 0.18 + 0.5 * Math.abs(goal - trapped));
+        dots.tick(dt, t);
+      },
+      readout: () => (goal ? 'Electrons trapped: reads as 0' : 'Electrons released: reads as 1'),
+    };
+  },
+
+  light(m) {
+    const group = base(m);
+    const wells = m.tagged('wells')[0];
+    let ev = 2.7;
+    const photons = new Dots(group, 80, 0xffffff, 0.075, (u, s, out) => {
+      const x = -0.95 + (s[0] - 0.5) * 5.6, y = (s[1] - 0.5) * 5;
+      out.copy(B(x + (s[2] - 0.5) * 5 * u, y + (s[0] * 7 % 1 - 0.5) * 5 * u, 3.3 + u * 4.2));
+    });
+    photons.speed = 0.4;
+    const mat = photons.mesh.material as THREE.MeshStandardMaterial;
+    const nm = () => 1240 / ev;
+    return {
+      group,
+      set(x) {
+        ev = x;
+        const c = wavelengthColor(nm());
+        wells.mat.color.copy(c);
+        glow(wells, c, 0.9);
+        mat.color.copy(c);
+        mat.emissive.copy(c);
+        mat.emissiveIntensity = 0.7;
+      },
+      tick(dt, t) { photons.tick(dt, t); },
+      readout: () => `${ev.toFixed(2)} eV gives ${Math.round(nm())} nm: ${hue(nm())}`,
+      diagram() {
+        const gap = lerp(34, 64, (ev - 1.8) / 1.2), top = 56 - gap / 2, bottom = 56 + gap / 2;
+        const c = `#${wavelengthColor(nm()).getHexString()}`;
+        return svg('Electron falling across the energy gap',
+          line(`M8 ${top} H150`) + line(`M8 ${bottom} H150`) + dot(80, top - 8) + dot(80, bottom + 8, 'h') +
+          line(`M80 ${top + 4} V${bottom - 4}`, 'gap') +
+          `<path d="M160 56 q8 -14 16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/>` +
+          text(92, 60, `${ev.toFixed(1)} eV`) + text(200, 88, 'light out', 'middle'));
+      },
+    };
+  },
+
+  solar(m) {
+    const group = base(m);
+    let sun = 0;
+    const photons = new Dots(group, 70, SUN, 0.085, (u, s, out) => {
+      const x = (s[0] - 0.5) * 8.6, y = (s[1] - 0.5) * 5.6;
+      out.copy(B(x - (1 - u) * 1.6, y, lerp(8, 2.85, u)));
+    });
+    // Drawn on the cut faces; electrons inside the block would be hidden.
+    const electrons = new Dots(group, 60, BLUE, 0.08, (u, s, out) => {
+      const z = lerp(0.5 + s[1] * 1.2, 2.5, Math.min(1, u * 2));
+      const side = Math.max(0, u * 2 - 1);
+      out.copy(s[2] > 0.4 ? B(lerp((s[0] - 0.5) * 8.6, Math.round((s[0] - 0.5) * 8), side), -3.05, z) : B(4.55, (s[0] - 0.5) * 5.6, z));
+    });
+    photons.speed = 0.55; electrons.speed = 0.3;
+    return {
+      group,
+      set(x) { sun = x; photons.share = electrons.share = x; },
+      tick(dt, t) { photons.tick(dt, t); electrons.tick(dt, t); },
+      readout: () => (sun < 0.01 ? 'Dark: no current' : `About ${Math.round(40 * sun)} mA/cm² at ${(0.7 + 0.026 * Math.log(sun)).toFixed(2)} V open-circuit`),
+      diagram: () => svg('Light lifting an electron across the gap',
+        line('M100 30 H272') + line('M100 86 H272') +
+        `<path d="M12 58 q8 -14 16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke="#e09a00" stroke-width="3" stroke-linecap="round"/>` +
+        line('M150 82 V36', 'gap') + dot(150, 22) + dot(150, 94, 'h') + text(162, 62, '1.12 eV') + text(12, 86, 'light in')),
+    };
+  },
+
+  power(m) {
+    const group = base(m);
+    const gate = m.tagged('gate')[0];
+    const PERIOD = 2.4;
+    let duty = 0.1, gain = 0;
+    const flow = new Dots(group, 90, BLUE, 0.085, (u, s, out) => {
+      const t = s[0] > 0.5 ? 2.25 : -2.25, k = s[1] > 0.5 ? 1 : -1;
+      const x = t + k * (0.84 + 0.05 * s[2]);
+      const z = lerp(5.95, 0.4, u);
+      // Down the trench wall, then spreading out through the drift region.
+      out.copy(B(x + k * (s[2] - 0.35) * 1.5 * Math.max(0, (4 - z) / 4), -2.68, z));
+    });
+    flow.speed = 0.55;
+    return {
+      group,
+      set(x) { duty = x; },
+      tick(dt, t) {
+        // Very short pulses would be invisible, so the animation has a minimum on-time.
+        const on = (t % PERIOD) / PERIOD < Math.max(duty, 0.08);
+        gain += ((on ? 1 : 0) - gain) * (1 - Math.exp(-dt * 14));
+        flow.share = gain;
+        glow(gate, gate.mat.color, gain * 0.6);
+        flow.tick(dt, t);
+      },
+      readout: () => `12 V in, ${(12 * duty).toFixed(1)} V out`,
+      diagram() {
+        const w = 62, y = 86 - 60 * duty;
+        const pulses = [0, 1, 2, 3].map((i) => `M${16 + i * w} 86 V26 H${16 + i * w + w * duty} V86 H${16 + (i + 1) * w}`).join(' ');
+        return svg('Switching pulses and their average',
+          line(pulses, 'band thin') + line(`M16 ${y} H264`, 'level n') + text(16, 18, '12 V pulses') + text(264, 108, `average ${(12 * duty).toFixed(1)} V`, 'end'));
+      },
+    };
+  },
+};

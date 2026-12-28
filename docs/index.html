@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inside a Chip: an interactive 3D guide to semiconductors</title>
+<meta name="description" content="Turn, open and explore a computer chip in 3D, from circuit board to silicon atom.">
+<meta name="theme-color" content="#e6ebe9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M10 2v28M16 2v28M22 2v28M2 10h28M2 16h28M2 22h28' stroke='%23cf7440' stroke-width='2'/%3E%3Crect x='6' y='6' width='20' height='20' rx='2' fill='%2314231f'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-BykxkrRE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DG4unMSP.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D model. Drag to turn, scroll to zoom, click a part to learn about it. Arrow keys change part and stop."></canvas>
+<div id="pins"></div>
+<div id="tip" hidden></div>
+
+<header>
+  <strong class="brand">Inside a Chip</strong>
+  <nav id="tracks" aria-label="Topic"></nav>
+  <div class="tools">
+    <button id="apart" aria-pressed="false">Take apart</button>
+    <button id="names" aria-pressed="false">Names</button>
+    <div class="menu">
+      <button id="more" aria-expanded="false" aria-controls="sheet">Share</button>
+      <div id="sheet" hidden></div>
+    </div>
+  </div>
+</header>
+
+<nav id="rail" aria-label="Stops"></nav>
+
+<aside id="card" aria-live="polite"></aside>
+
+<div id="control" hidden></div>
+
+<ul id="key" aria-label="Colour key">
+  <li><i style="background:#0f3ad6"></i>Electrons, n-type</li>
+  <li><i style="background:#c4290c"></i>Holes, p-type</li>
+  <li><i style="background:#eba51f"></i>Gate, control</li>
+  <li><i style="background:#cf7440"></i>Wiring</li>
+</ul>
+
+<p id="hint">Drag to turn. Click a part to meet it.</p>
+<p id="fail" role="alert" hidden></p>
+</body>
+</html>

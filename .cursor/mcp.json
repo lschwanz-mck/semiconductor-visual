@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "blender": {
+      "command": "blender/mcp/.venv/bin/python",
+      "args": ["blender/mcp/server.py"]
+    }
+  }
+}
