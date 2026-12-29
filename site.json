@@ -1,0 +1,34 @@
+{
+  "slug": "visual-starter",
+  "title": "Inside a Pencil",
+  "description": "An example 3D guide. Turn, open and explore a pencil, then see how one is made.",
+  "tracks": [
+    { "id": "look", "name": "Look closer", "headline": "From pencil to pencil mark", "unit": "level", "layout": "ruler" },
+    { "id": "make", "name": "Make one", "headline": "How a pencil is made", "unit": "step", "layout": "steps" }
+  ],
+  "lenses": [
+    { "id": "materials", "name": "Materials" },
+    { "id": "physics", "name": "Physics", "diagram": true },
+    { "id": "making", "name": "Making" }
+  ],
+  "key": [
+    ["graphite", "Pencil lead"],
+    ["wood", "Wood"],
+    ["paint", "Paint"],
+    ["metal", "Metal"]
+  ],
+  "materials": {
+    "wood": { "color": "#d9a872", "roughness": 0.6 },
+    "wood_light": { "color": "#e8c79c", "roughness": 0.6 },
+    "graphite": { "color": "#3b4248", "metallic": 0.5, "roughness": 0.35 },
+    "paint": { "color": "#1f8a70", "roughness": 0.25 },
+    "glue": { "color": "#f0c24b", "roughness": 0.3 },
+    "rubber": { "color": "#e58a8f", "roughness": 0.7 },
+    "metal": { "color": "#c3c8cb", "metallic": 1, "roughness": 0.3 },
+    "steel": { "color": "#8b9398", "metallic": 1, "roughness": 0.36 },
+    "paper": { "color": "#f3f1ea", "roughness": 0.8 },
+    "glass": { "color": "#a9d3d6", "roughness": 0.12, "alpha": 0.42 },
+    "light": { "color": "#4f8dff", "glow": 1 },
+    "line": { "color": "#1b2a27", "roughness": 0.7 }
+  }
+}

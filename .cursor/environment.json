@@ -1,0 +1,3 @@
+{
+  "install": "for d in . /agent/repos/*; do if [ -f \"$d/site.json\" ] && [ -f \"$d/scripts/setup.sh\" ]; then bash \"$d/scripts/setup.sh\"; exit; fi; done; echo 'scripts/setup.sh not found'; exit 1"
+}

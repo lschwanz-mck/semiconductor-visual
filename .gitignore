@@ -1,0 +1,7 @@
+node_modules/
+.tools/
+blender/.venv/
+blender/out/
+__pycache__/
+public/downloads/*.html
+.cursor/mcp.json
