@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inside a Sarcomere: a 3D model of muscle contraction, Duchenne and its drugs</title>
+<meta name="description" content="Turn and zoom a scale model of the sarcomere, play the contraction step by step, switch on Duchenne muscular dystrophy and compare what each drug does.">
+<meta name="theme-color" content="#e6ebe9">
+<script>
+  // Set before first paint so a dark page never flashes white.
+  (function () {
+    var t; try { t = localStorage.getItem('theme'); } catch (e) {}
+    document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  })();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='4' width='3' height='24' fill='%2346565f'/%3E%3Crect x='26' y='4' width='3' height='24' fill='%2346565f'/%3E%3Crect x='9' y='9' width='14' height='3' rx='1.5' fill='%238f3b2f'/%3E%3Crect x='9' y='15' width='14' height='3' rx='1.5' fill='%238f3b2f'/%3E%3Crect x='9' y='21' width='14' height='3' rx='1.5' fill='%238f3b2f'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/sarcomere-DMLVGifb.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/viewer-C36sVEOU.js">
+  <link rel="stylesheet" crossorigin href="./assets/viewer-D_aDnaak.css">
+  <link rel="stylesheet" crossorigin href="./assets/sarcomere-DyOIAkIO.css">
+</head>
+<body class="sarcomere">
+<canvas id="view" tabindex="0" aria-label="3D model of a sarcomere. Drag to turn, scroll to zoom, click a protein to learn about it. Arrow keys change protein and step."></canvas>
+<div id="pins"></div>
+<div id="tip" hidden></div>
+
+<header>
+  <strong class="brand">Inside a Sarcomere</strong>
+  <nav id="tracks" aria-label="View"></nav>
+  <div class="tools">
+    <button id="about" aria-pressed="false" aria-controls="headline">Overview</button>
+    <button id="scenario" aria-pressed="true" aria-controls="panel">Scenario</button>
+    <button id="apart" aria-pressed="false">Take apart</button>
+    <button id="names" aria-pressed="false">Names</button>
+    <div class="menu">
+      <button id="more" aria-expanded="false" aria-controls="sheet">Share</button>
+      <div id="sheet" hidden></div>
+    </div>
+    <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Dark mode (D)"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+
+<section id="headline" aria-label="About this view" hidden>
+  <p class="where"></p>
+  <h2></h2>
+  <p class="intro"></p>
+  <button id="unabout" aria-label="Hide overview">×</button>
+</section>
+
+<nav id="rail" aria-label="Views"></nav>
+<aside id="card" aria-live="polite"></aside>
+<section id="panel" aria-label="Scenario"></section>
+<div id="drugsheet" role="dialog" aria-label="About this therapy" hidden></div>
+<div id="control"></div>
+
+<button id="recenter" hidden>Reset view</button>
+<p id="hint">Drag to turn. Click a protein to meet it.</p>
+<p id="fail" role="alert" hidden></p>
+</body>
+</html>
