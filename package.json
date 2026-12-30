@@ -5,10 +5,11 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "node scripts/check.mjs",
+    "test": "node scripts/check.mjs && node scripts/check-sarcomere.mjs",
     "dev": "vite",
     "models": "node scripts/models.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test:sarcomere": "node scripts/check-sarcomere.mjs"
   },
   "repository": {
     "type": "git",
