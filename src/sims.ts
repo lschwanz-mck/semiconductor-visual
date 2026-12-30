@@ -1,20 +1,10 @@
 import * as THREE from 'three';
-import { B, glow, type Model, type Piece } from './viewer';
+import { B, glow, type Model, type Piece, type Sim } from './viewer';
 
 export const BLUE = 0x0f3ad6, RED = 0xc4290c, BLUE_ON_DARK = 0x5c86ff, RED_ON_DARK = 0xff6a48, VIOLET = 0x8a5cf0, SUN = 0xf2a900,
   TEAL = 0x0f9d9d, GREEN = 0x3fa34d, GAS = 0x9aa7ad, PINK = 0xb0487f, COPPER = 0xcf7440, MARK = 0x1f55f5;
 
-export interface Sim {
-  group: THREE.Group;
-  set(value: number): void;
-  tick(dt: number, time: number): void;
-  /** One short line describing the current state. */
-  readout?(): string;
-  /** Lighten carriers that float against the page, so they show on a dark one. */
-  dark?(on: boolean): void;
-  /** SVG for the Energy tab. */
-  diagram?(): string;
-}
+export type { Sim };
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = THREE.MathUtils.clamp;

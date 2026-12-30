@@ -2,10 +2,45 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import type { Stop } from './content';
-import { SIMS, type Sim } from './sims';
 
-const files = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+/** A model that moves. Each app supplies its own, keyed by stop id. */
+export interface Sim {
+  group: THREE.Group;
+  set(value: number): void;
+  tick(dt: number, time: number): void;
+  /** One short line describing the current state. */
+  readout?(): string;
+  /** Run or hold the step the model is playing. */
+  play?(on: boolean): void;
+  /** The step being played now, when the model plays itself through a sequence. */
+  step?(): number;
+  /** Lighten carriers that float against the page, so they show on a dark one. */
+  dark?(on: boolean): void;
+  /** SVG for a figure beside the text. */
+  diagram?(): string;
+}
+
+/** What the viewer needs to know about a model. Each app's own stop type extends this. */
+export interface ViewStop {
+  id: string;
+  /** Opening camera azimuth and elevation in degrees. Keep in step with the Blender builder. */
+  view?: [number, number];
+  open?: boolean;
+  /** Extra height to keep in frame above the model, for falling or rising particles. */
+  headroom?: number;
+  /** Use a fixed frame, so nothing jumps between stops that hand over to one another. */
+  frame?: boolean;
+  portal?: string;
+}
+
+export type Sims = Record<string, ((m: Model) => Sim) | undefined>;
+
+/** Model urls by stop id. Each app passes its own, so one app's models never land in the other's bundle. */
+export type Files = Record<string, string>;
+
+/** Turn a `import.meta.glob` result into that map. */
+export const byName = (found: Record<string, string>): Files =>
+  Object.fromEntries(Object.entries(found).map(([path, url]) => [path.split('/').pop()!.replace('.glb', ''), url]));
 
 export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -34,7 +69,7 @@ export class Model {
   apartTarget = 0;
   floor = 0;
 
-  constructor(public stop: Stop, scene: THREE.Group) {
+  constructor(public stop: ViewStop, scene: THREE.Group, sims: Sims = {}) {
     const meshes: THREE.Mesh[] = [];
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
@@ -68,8 +103,7 @@ export class Model {
     if (stop.open) this.apart = this.apartTarget = 1;
     this.place(this.apart);
     this.measure();
-    this.sim = SIMS[stop.id]?.(this);
-    if (stop.control) this.sim?.set(stop.control.value);
+    this.sim = sims[stop.id]?.(this);
   }
 
   tagged(tag: string) { return this.pieces.filter((p) => p.tag === tag); }
@@ -131,7 +165,7 @@ export class Viewer {
   private clock = 0;
   private ticket = 0;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private sims: Sims = {}, private files: Files = {}) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -200,7 +234,7 @@ export class Viewer {
   private fetch(id: string) {
     let p = this.raw.get(id);
     if (!p) {
-      p = fetchBuffer(files[`./models/${id}.glb`]);
+      p = fetchBuffer(this.files[id]);
       p.catch(() => this.raw.delete(id));
       this.raw.set(id, p);
     }
@@ -209,7 +243,7 @@ export class Viewer {
 
   preload(id?: string) { if (id) this.fetch(id).catch(() => {}); }
 
-  private home(stop: Stop) {
+  private home(stop: ViewStop) {
     const m = this.model!;
     const [az, el] = (stop.view ?? [32, 26]).map(THREE.MathUtils.degToRad);
     const { clientWidth: w, clientHeight: h } = this.canvas;
@@ -221,7 +255,7 @@ export class Viewer {
     return { target: m.sphere.center.clone(), dist, dir };
   }
 
-  async show(stop: Stop, move: 'in' | 'out' | 'cut') {
+  async show(stop: ViewStop, move: 'in' | 'out' | 'cut') {
     const ticket = ++this.ticket;
     this.stopTweens();
     const buffer = this.fetch(stop.id);
@@ -240,7 +274,7 @@ export class Viewer {
     if (ticket !== this.ticket) return false;
     if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
     this.selected = this.hovered = null;
-    const model = (this.model = new Model(stop, gltf.scene));
+    const model = (this.model = new Model(stop, gltf.scene, this.sims));
     this.scene.add(model.root);
     this.paint();
     this.light();

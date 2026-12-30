@@ -2,7 +2,8 @@ import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import { STOPS, TRACKS, story, type Stop, type Track } from './content';
 import { CONCEPTS, type Concept, type ConceptId } from './concepts';
-import { Viewer } from './viewer';
+import { Viewer, byName } from './viewer';
+import { SIMS } from './sims';
 
 declare const __OFFLINE__: boolean;
 
@@ -25,7 +26,7 @@ let ready = false;
 let viewer: Viewer;
 
 try {
-  viewer = new Viewer($<HTMLCanvasElement>('view'));
+  viewer = new Viewer($<HTMLCanvasElement>('view'), SIMS, byName(import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true })));
 } catch (error) {
   fail('This guide needs WebGL, which is turned off or unavailable in this browser.');
   throw error;
@@ -415,6 +416,9 @@ if (__OFFLINE__) {
   sheet.append(copy,
     file('Offline copy', 'One file. Opens in any browser, no internet.', './downloads/inside-a-chip.html'),
     file('3D models', 'For Blender, PowerPoint or 3D viewers.', './downloads/semiconductor-3d-models.zip'));
+  const other = el('a', { href: './sarcomere.html' }, el('b', { textContent: 'Inside a Sarcomere' }),
+    el('span', { textContent: 'The other guide: muscle, Duchenne and its drugs.' }));
+  sheet.append(other);
   more.onclick = () => toggleSheet(!!sheet.hidden);
   document.addEventListener('pointerdown', (e) => { if (!more.parentElement!.contains(e.target as Node)) toggleSheet(false); });
 }
