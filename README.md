@@ -1,6 +1,15 @@
+# Visualization projects
+
+Two interactive 3D guides.
+
+Models built in Blender, explored in the browser. Turn each one, take it apart, click a part to see what it does.
+
+- **[Inside a Chip](#inside-a-chip)** — semiconductors, from circuit board to silicon atom
+- **[Inside a Sarcomere](#inside-a-sarcomere)** — how muscle contracts, what Duchenne muscular dystrophy breaks, and where each drug acts
+
 # Inside a Chip
 
-An interactive 3D guide to semiconductors, for learning and teaching. Turn each model, take it apart, click a part to see what it does.
+An interactive 3D guide to semiconductors, for learning and teaching.
 
 - **Zoom in**: circuit board → package → die → wiring → transistor → crystal → atom
 - **Make a chip**: grow, slice, print, etch, dope, wire, package
@@ -8,7 +17,7 @@ An interactive 3D guide to semiconductors, for learning and teaching. Turn each 
 
 Each stop has a short chemistry, energy and engineering note. Many have a control to try, such as gate voltage or dopant. Making a chip starts with a whole wafer, zooms in on one speck of it for steps 3 to 6, then zooms back out. The notes change with each stage.
 
-**Site:** https://lschwanz-mck.github.io/semiconductor-visual/ (after the one-time setup below)
+**Site:** https://lschwanz-mck.github.io/visualization-projects/ (after the one-time setup below)
 
 ## Share it
 
@@ -23,6 +32,38 @@ Keys: `←` `→` change part, `↑` `↓` change stop, `Esc` goes back, `O` ove
 
 The facts and their sources are listed in [`FACT_CHECK.md`](FACT_CHECK.md).
 
+# Inside a Sarcomere
+
+A scale model of the sarcomere, the engine every muscle is built from, with the contraction cycle, Duchenne muscular dystrophy, and a scenario panel for comparing therapies.
+
+- **Three views**: the whole sarcomere (2.8 µm), one cross-bridge (120 nm), the membrane where Duchenne happens (260 nm)
+- **51 proteins and structures**, each with its real size, what it does, and what Duchenne does to it
+- **Contraction step by step**: fuel and oxygen arriving, the nerve signal, calcium release, the switch, the pull, force leaving the cell, and relaxation
+- **A Duchenne toggle**, and eleven therapies — approved, awaiting an FDA decision, in trials or stopped — each with its mechanism, its evidence and where it acts on the model
+- **A scenario panel** that runs a reduced published disease model: dystrophin restored, membrane protection, calcium, damage rate, scar and fat, and strength to age 18
+
+**Site:** https://lschwanz-mck.github.io/visualization-projects/sarcomere.html
+
+| What | File |
+| --- | --- |
+| Offline copy, one file for any browser | [`docs/downloads/inside-a-sarcomere.html`](docs/downloads/inside-a-sarcomere.html) |
+| 3D models (`.glb`, `.blend`) | [`docs/downloads/sarcomere-3d-models.zip`](docs/downloads/sarcomere-3d-models.zip) |
+| Every number, its source and the model's limits | [`SARCOMERE_SOURCES.md`](SARCOMERE_SOURCES.md) |
+
+Lengths along the fibre are true to scale; widths across it are stretched five times, or a thin filament would be thinner than a hair on screen. The scenario model compares mechanisms under stated assumptions. It does not predict any individual's course, and the sources page says exactly which numbers are measured and which are assumed.
+
+### Building its models
+
+Blender runs headless here, as the `bpy` Python module, so no window or MCP server is needed:
+
+```bash
+pip install bpy                                        # needs Python 3.13
+python blender/build_sarcomere.py --preview            # writes blender/out/sarcomere/
+npm run models && npm run build
+```
+
+`--preview` also renders a still of each model from the app's opening camera, which is the quickest way to check geometry.
+
 ## Turn on hosting (once)
 
 In GitHub, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/docs`.
@@ -33,10 +74,12 @@ In GitHub, open **Settings → Pages**, choose **Deploy from a branch**, then `m
 npm install
 npm run dev     # local preview
 npm run build   # writes docs/, including the offline copy
-npm test        # opens every stop in both versions (needs Chrome)
+npm test        # opens every stop and every view in both guides, hosted and offline (needs Chrome)
 ```
 
-Text lives in `src/content.ts`, and the "Learn more" topics in `src/concepts.ts`. Models live in `blender/stops/`.
+Text for the chip guide lives in `src/content.ts` and `src/concepts.ts`, its models in `blender/stops/`.
+Text for the sarcomere guide lives in `src/sarcomere/content.ts`, its therapies and disease model in
+`src/sarcomere/scenarios.ts`, and its models in `blender/sarcomere/`. Both share `src/viewer.ts`.
 
 ### Blender through MCP
 

@@ -9,13 +9,13 @@ import assert from 'node:assert/strict';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2' };
 // Served from a subfolder, as GitHub Pages does.
 const server = createServer(async (q, r) => {
-  const path = q.url.split(/[?#]/)[0].replace(/^\/semiconductor-visual\//, '') || 'index.html';
+  const path = q.url.split(/[?#]/)[0].replace(/^\/visualization-projects\//, '') || 'index.html';
   try {
     const body = await readFile(resolve('docs', path));
     r.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(body);
   } catch { r.writeHead(404).end(); }
 }).listen(0);
-const hosted = `http://localhost:${server.address().port}/semiconductor-visual/`;
+const hosted = `http://localhost:${server.address().port}/visualization-projects/`;
 const offline = `file://${resolve('docs/downloads/inside-a-chip.html')}`;
 
 const browser = await chromium.launch({
