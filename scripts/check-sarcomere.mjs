@@ -43,6 +43,10 @@ for (const [label, url] of [['hosted', hosted], ['offline', offline]]) {
     // Every step shows its own words under each of the three headings, and keeps the readout sane.
     const stepNames = await page.$$eval('#control .choices button', (x) => x.map((b) => b.textContent));
     assert.ok(stepNames.length >= 5, `${name}: steps are missing`);
+    // Each view has to say on screen what is to scale in it and what is not.
+    await page.click('#card .learn.scale summary');
+    const scale = await page.textContent('#card .learn.scale p');
+    assert.ok(/scale|shape/.test(scale) && scale.length > 60, `${name}: no scale note on the card`);
     const said = new Set();
     for (const step of stepNames) {
       await page.click(`#control .choices button:text-is("${step}")`);

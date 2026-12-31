@@ -34,6 +34,8 @@ export interface View {
   metres: number;
   size: string;
   compare: string;
+  /** What is true to scale in this model and what is not. Shown on the card. */
+  scale: string;
   intro: { headline: string; text: string };
   parts: Part[];
   steps: Step[];
@@ -51,7 +53,8 @@ export const VIEWS: View[] = [
     title: 'One sarcomere',
     metres: 2.8e-6,
     size: '2.8 µm',
-    compare: 'Thirty of them end to end would cross a red blood cell',
+    compare: 'About three of them end to end would cross a red blood cell',
+    scale: 'True to scale along the fibre: every band, filament and repeat is its real length. Across the fibre the model is stretched five times, or a thin filament would be thinner than a hair on screen. The calcium store, the T-tubules and the surface membrane really sit further away, and the mitochondria and the capillary are drawn far smaller than life, so that one view can hold the whole chain from fuel to force.',
     intro: {
       headline: 'The engine every muscle is built from',
       text: 'A sarcomere is the smallest piece of muscle that can shorten. Two sets of filaments slide past each other, pulling the dark Z-discs at the ends toward one another. Your biceps is about 100,000 of them end to end, and billions side by side.',
@@ -269,6 +272,7 @@ export const VIEWS: View[] = [
     metres: 1.2e-7,
     size: '120 nm',
     compare: 'A thousandth of the width of a hair',
+    scale: 'Close to true shape in every direction, at 4 nm per unit: the head, its lever and the two filaments are all at their real sizes. Two liberties: the filaments are set about 5 nm further apart than in resting muscle so the heads can be seen, and the neck and tail are drawn as the short stretch between filament and head rather than their full 60 nm, most of which lies along the thick filament.',
     intro: {
       headline: 'The stroke itself, one head at a time',
       text: 'Shortening is the sum of billions of tiny grabs. One head attaches, swings about 5–10 nm, lets go and resets, burning one ATP each turn. Here the model is at true shape in every direction.',
@@ -382,6 +386,7 @@ export const VIEWS: View[] = [
     metres: 2.6e-7,
     size: '260 nm',
     compare: 'About the size of a large virus',
+    scale: 'Proteins are close to true shape, at 10 nm per unit: the membrane is 5 nm thick, an actin bead 5.5 nm, the virus shell 25 nm. Dystrophin is drawn at about three quarters of its 125 nm so that both of its ends fit in the view, and the nucleus, the immune cell and the scar are far larger in life and are drawn as insets.',
     intro: {
       headline: 'One missing protein, and the chain that follows',
       text: 'Dystrophin ties the filaments inside the fibre to the matrix outside. Without it, each contraction tears the membrane a little. This view holds the damage chain and the places where every current drug acts.',

@@ -34,9 +34,11 @@
 <tr><td>Across the fibre (filament widths, lattice spacing, protein sizes)</td><td>1 unit = 20 nm</td><td>Stretched five times, uniformly</td></tr>
 </tbody></table>
 <p>A thin filament is 8 nm wide and 1,270 nm long. Drawn to scale in both directions it is thinner than a hair on screen, so everything across the fibre is stretched by the same factor of five. Relative widths and spacings are therefore still right with respect to one another. Every number quoted in the app is the real one.</p>
-<p>Two further liberties, both standard in textbook figures and both stated in the app:</p>
+<p>Further liberties, each stated on the card under "What is to scale here":</p>
 <ul><li>The sarcoplasmic reticulum, T-tubules and surface membrane are drawn closer to the filaments than they are in a real fibre, where a myofibril is about 1 µm across and the surface membrane may be 25 µm away. Without this they would not fit in one view.</li>
-<li>The cross-bridge view sets the two filaments about 5 nm further apart than in resting muscle so the heads can be seen. It is otherwise at true shape in every direction (1 unit = 4 nm).</li></ul>
+<li>The cross-bridge view sets the two filaments about 5 nm further apart than in resting muscle so the heads can be seen. It is otherwise close to true shape (1 unit = 4 nm), except that only about 14 nm of the 60 nm tail is drawn.</li>
+<li>The mitochondria and capillary are drawn far smaller than life.</li>
+<li>In the membrane view (1 unit = 10 nm) dystrophin is drawn about 90 nm long, not 125 nm. The nucleus, immune cell and scar are small insets.</li></ul>
 <h2>Structure and dimensions</h2>
 <table><thead><tr><th>Claim in the app</th><th>Basis</th></tr></thead><tbody>
 <tr><td>Resting sarcomere 2.8 µm; human plateau of the length–tension curve 2.64–2.81 µm</td><td>Standard human skeletal muscle values; the model's resting length is set inside the plateau</td></tr>
@@ -82,7 +84,7 @@
 <tr><td>Scar and fat gain</td><td>reduced by up to 55% on an HDAC inhibitor</td><td><code>EMAX_GVF</code>, <code>EMAX_GVA = 0.55</code></td></tr>
 <tr><td>Scar and fat in healthy muscle</td><td>8%</td><td><code>FIB_HLTH = 0.05</code>, <code>FAT_HLTH = 0.03</code></td></tr>
 </tbody></table>
-<p>Four constants were fitted here, not taken from the source: the necrosis coefficient <code>k = 0.015</code>, the regeneration rate <code>0.13</code>, the scarring rate <code>0.8</code> and the walking threshold at 50% of healthy function. They were set so that the untreated course loses ambulation at 10.1 years and the steroid-treated course at 13.1 years, the published medians the source model itself calibrates against (McDonald 2018, Bello 2016, Henricson 2013). Healthy muscle is an exact standing point of the model: only necrosis above the healthy rate costs muscle.</p>
+<p>Four constants were fitted here, not taken from the source: the necrosis coefficient <code>k = 0.015</code>, the regeneration rate <code>0.13</code>, the scarring rate <code>0.8</code> and the walking threshold at 50% of healthy function. They were set so that the untreated course loses ambulation at 10.1 years and the course with steroids from age 2 at 13.1 years. With the panel's default start at age 5, steroids give 12.0 years. The targets of about 10 and 13 years were set from general knowledge of the natural-history literature. The source model names McDonald 2018, Bello 2016 and Henricson 2013 as its calibration studies, but those papers could not be opened here, so the two target ages still need checking against them. Healthy muscle is an exact standing point of the model: only necrosis above the healthy rate costs muscle.</p>
 <p>Dystrophin levels the panel starts from, all from the source model's own calibration anchors:</p>
 <table><thead><tr><th>Therapy</th><th>Dystrophin assumed</th><th>Anchor</th></tr></thead><tbody>
 <tr><td>Untreated Duchenne</td><td>0.5% of normal</td><td>Under ~1% is the usual report</td></tr>
@@ -114,6 +116,6 @@
 <ul><li>Protein masses and lengths could not be re-read from UniProt. They are stable textbook values, but they were not verified against a primary record on this run.</li>
 <li>The share of boys eligible for each exon-skipping drug is widely cited but was not re-derived from a mutation database here.</li>
 <li>"Roughly 20–30 N per cm²" for specific force spans a real range in the literature; it is quoted as a range for that reason.</li>
-<li>The modelled dystrophin levels for the three unapproved approaches are assumptions, marked as such both here and in the panel.</li></ul>
+<li>The modelled dystrophin levels for the three unapproved approaches are assumptions. The panel says so for the two next-generation approaches; for stop-codon readthrough only this page does.</li></ul>
 </body>
 </html>

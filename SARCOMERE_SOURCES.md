@@ -13,10 +13,12 @@ Checked 29 December 2026. This covers the numbers in the model and in the text, 
 
 A thin filament is 8 nm wide and 1,270 nm long. Drawn to scale in both directions it is thinner than a hair on screen, so everything across the fibre is stretched by the same factor of five. Relative widths and spacings are therefore still right with respect to one another. Every number quoted in the app is the real one.
 
-Two further liberties, both standard in textbook figures and both stated in the app:
+Further liberties, each stated on the card under "What is to scale here":
 
 - The sarcoplasmic reticulum, T-tubules and surface membrane are drawn closer to the filaments than they are in a real fibre, where a myofibril is about 1 µm across and the surface membrane may be 25 µm away. Without this they would not fit in one view.
-- The cross-bridge view sets the two filaments about 5 nm further apart than in resting muscle so the heads can be seen. It is otherwise at true shape in every direction (1 unit = 4 nm).
+- The cross-bridge view sets the two filaments about 5 nm further apart than in resting muscle so the heads can be seen. It is otherwise close to true shape (1 unit = 4 nm), except that only about 14 nm of the 60 nm tail is drawn.
+- The mitochondria and capillary are drawn far smaller than life.
+- In the membrane view (1 unit = 10 nm) dystrophin is drawn about 90 nm long, not 125 nm. The nucleus, immune cell and scar are small insets.
 
 ## Structure and dimensions
 
@@ -72,7 +74,7 @@ The panel runs a reduced version of the open-source quantitative systems pharmac
 | Scar and fat gain | reduced by up to 55% on an HDAC inhibitor | `EMAX_GVF`, `EMAX_GVA = 0.55` |
 | Scar and fat in healthy muscle | 8% | `FIB_HLTH = 0.05`, `FAT_HLTH = 0.03` |
 
-Four constants were fitted here, not taken from the source: the necrosis coefficient `k = 0.015`, the regeneration rate `0.13`, the scarring rate `0.8` and the walking threshold at 50% of healthy function. They were set so that the untreated course loses ambulation at 10.1 years and the steroid-treated course at 13.1 years, the published medians the source model itself calibrates against (McDonald 2018, Bello 2016, Henricson 2013). Healthy muscle is an exact standing point of the model: only necrosis above the healthy rate costs muscle.
+Four constants were fitted here, not taken from the source: the necrosis coefficient `k = 0.015`, the regeneration rate `0.13`, the scarring rate `0.8` and the walking threshold at 50% of healthy function. They were set so that the untreated course loses ambulation at 10.1 years and the course with steroids from age 2 at 13.1 years. With the panel's default start at age 5, steroids give 12.0 years. The targets of about 10 and 13 years were set from general knowledge of the natural-history literature. The source model names McDonald 2018, Bello 2016 and Henricson 2013 as its calibration studies, but those papers could not be opened here, so the two target ages still need checking against them. Healthy muscle is an exact standing point of the model: only necrosis above the healthy rate costs muscle.
 
 Dystrophin levels the panel starts from, all from the source model's own calibration anchors:
 
@@ -112,4 +114,4 @@ The datasets in that table are third-party compilations that cite the agency doc
 - Protein masses and lengths could not be re-read from UniProt. They are stable textbook values, but they were not verified against a primary record on this run.
 - The share of boys eligible for each exon-skipping drug is widely cited but was not re-derived from a mutation database here.
 - "Roughly 20–30 N per cm²" for specific force spans a real range in the literature; it is quoted as a range for that reason.
-- The modelled dystrophin levels for the three unapproved approaches are assumptions, marked as such both here and in the panel.
+- The modelled dystrophin levels for the three unapproved approaches are assumptions. The panel says so for the two next-generation approaches; for stop-codon readthrough only this page does.

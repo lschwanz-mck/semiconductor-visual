@@ -165,6 +165,8 @@ function drawCard() {
     body.push(
       el('p', { className: 'compare', textContent: `${view.size}. ${view.compare}` }),
       el('h1', { textContent: view.title }),
+      el('details', { className: 'learn scale' }, el('summary', { textContent: 'What is to scale here' }),
+        el('p', { textContent: view.scale })),
       el('h2', { className: 'stage', textContent: `${step + 1}. ${s.headline}` }),
       el('p', { className: 'lead', textContent: lens === 'what' ? s.text : s[lens] }),
       el('ul', { className: 'colours', ariaLabel: 'Colours in the model' }, ...s.key.map(([hex, label]) => {
@@ -348,7 +350,7 @@ function drawPanel() {
   panel.replaceChildren(head, state, list, dials, el('div', { className: 'row sub' }, el('span', { textContent: 'Daily load' })), loads,
     el('div', { id: 'outcome', className: 'outcome' }),
     el('p', { className: 'caveat' },
-      'A teaching model built on published equations and fitted to published median ages. It compares mechanisms; it does not predict any individual’s course. ',
+      'A teaching model built on published equations and fitted to approximate ages at which walking is lost. It compares mechanisms; it does not predict any individual’s course. ',
       el('a', { href: SOURCES, textContent: 'Sources and limits' })));
   drawOutcome();
 }

@@ -2,6 +2,8 @@
 
 .only { margin-top: 10px; font-size: 13.5px; color: var(--soft); border-left: 2px solid var(--line); padding-left: 10px; }
 .measure { margin-top: 6px; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#card .learn.scale { margin-top: 10px; font-size: 14px; }
+#card .learn.scale p { font-size: 14px; color: var(--soft); }
 #card .stage { margin-top: 14px; font-size: 18px; line-height: 1.25; font-weight: 700; }
 #card .stage + .lead { margin-top: 5px; }
 #card .tabs { margin-top: 18px; }

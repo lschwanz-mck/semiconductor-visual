@@ -17,7 +17,7 @@
  * standing point: only necrosis above the healthy rate costs muscle. Four constants
  * (k, the regeneration rate, the scarring rate and the threshold) were fitted so
  * that the untreated course gives loss of ambulation at 10.1 years and the
- * steroid-treated course at 13.1 years, the published medians. Everything else is
+ * course with steroids from age 2 at 13.1 years, close to commonly reported ages. Everything else is
  * taken from the source model.
  *
  * This is a teaching model for comparing mechanisms, not a validated predictor of
