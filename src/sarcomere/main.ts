@@ -16,7 +16,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** The offline copy is one file, so it points at the page on the web instead. */
-const SOURCES = __OFFLINE__ ? 'https://lschwanz-mck.github.io/semiconductor-visual/sarcomere-sources.html' : './sarcomere-sources.html';
+const SOURCES = __OFFLINE__ ? 'https://lschwanz-mck.github.io/visualization-projects/sarcomere-sources.html' : './sarcomere-sources.html';
 
 const card = $('card'), rail = $('rail'), pins = $('pins'), control = $('control'), tip = $('tip'), panel = $('panel');
 

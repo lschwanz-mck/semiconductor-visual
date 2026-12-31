@@ -1,4 +1,6 @@
-# Two interactive 3D guides
+# Visualization projects
+
+Two interactive 3D guides.
 
 Models built in Blender, explored in the browser. Turn each one, take it apart, click a part to see what it does.
 
@@ -15,7 +17,7 @@ An interactive 3D guide to semiconductors, for learning and teaching.
 
 Each stop has a short chemistry, energy and engineering note. Many have a control to try, such as gate voltage or dopant. Making a chip starts with a whole wafer, zooms in on one speck of it for steps 3 to 6, then zooms back out. The notes change with each stage.
 
-**Site:** https://lschwanz-mck.github.io/semiconductor-visual/ (after the one-time setup below)
+**Site:** https://lschwanz-mck.github.io/visualization-projects/ (after the one-time setup below)
 
 ## Share it
 
@@ -40,7 +42,7 @@ A scale model of the sarcomere, the engine every muscle is built from, with the 
 - **A Duchenne toggle**, and eleven therapies — approved, awaiting an FDA decision, in trials or stopped — each with its mechanism, its evidence and where it acts on the model
 - **A scenario panel** that runs a reduced published disease model: dystrophin restored, membrane protection, calcium, damage rate, scar and fat, and strength to age 18
 
-**Site:** https://lschwanz-mck.github.io/semiconductor-visual/sarcomere.html
+**Site:** https://lschwanz-mck.github.io/visualization-projects/sarcomere.html
 
 | What | File |
 | --- | --- |

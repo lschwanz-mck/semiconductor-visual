@@ -1,5 +1,5 @@
 {
-  "name": "semiconductor-visual",
+  "name": "visualization-projects",
   "version": "1.0.0",
   "directories": {
     "doc": "docs"
@@ -13,12 +13,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lschwanz-mck/semiconductor-visual.git"
+    "url": "git+https://github.com/lschwanz-mck/visualization-projects.git"
   },
   "bugs": {
-    "url": "https://github.com/lschwanz-mck/semiconductor-visual/issues"
+    "url": "https://github.com/lschwanz-mck/visualization-projects/issues"
   },
-  "homepage": "https://github.com/lschwanz-mck/semiconductor-visual#readme",
+  "homepage": "https://github.com/lschwanz-mck/visualization-projects#readme",
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",
     "three": "^0.188.0"
