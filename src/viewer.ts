@@ -174,7 +174,7 @@ export class Viewer {
     this.scene.environment = new THREE.PMREMGenerator(this.renderer).fromScene(studio(), 0.02).texture;
     this.scene.environmentIntensity = 0.8;
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.mapSize.set(1536, 1536);
     this.key.shadow.radius = 5;
     this.key.shadow.normalBias = 0.04;
     this.ground.rotation.x = -Math.PI / 2;
@@ -382,7 +382,9 @@ export class Viewer {
   }
 
   private frame(now: number) {
-    const dt = Math.min(0.05, (now - this.clock) / 1000);
+    // Capped so a slow machine runs a little behind rather than jumping; raised from 0.05 so that
+    // a heavy model in software rendering does not crawl.
+    const dt = Math.min(0.09, (now - this.clock) / 1000);
     this.clock = now;
     for (const t of this.tweens) {
       t.t = Math.min(1, t.t + (dt * 1000) / t.time);

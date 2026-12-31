@@ -146,8 +146,8 @@ function sarcomere(m: Model): Sim {
     const x = (s[0] - 0.5) * 26;
     o.copy(B(x, -1 + s[1] * 3, MEM - 0.2)).lerp(B(x, -1 + s[1] * 3, MEM - 3.2), smooth(u));
   });
-  const tears = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 12, 9),
-    new THREE.MeshStandardMaterial({ color: TEAR, emissive: TEAR, emissiveIntensity: 0.7, roughness: 0.4, transparent: true }), 10);
+  const tears = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 14, 10),
+    new THREE.MeshStandardMaterial({ color: TEAR, emissive: TEAR, emissiveIntensity: 1.1, roughness: 0.4, transparent: true }), 14);
   tears.frustumCulled = false;
   g.add(tears);
   // Force leaving the Z-discs, drawn as a pair of arrows.
@@ -227,10 +227,10 @@ function sarcomere(m: Model): Sim {
       }
       tension = lerp(tension, at === 6 ? 1 : 0, 1 - Math.exp(-dt * 3));
       const harm = sick ? clamp(1 - o.protection, 0, 1) * tension : 0;
-      tears.count = Math.round(harm * 10);
+      tears.count = Math.round(harm * 14);
       for (let i = 0; i < tears.count; i++) {
-        const x = ((i * 2.7) % 24) - 12, y = -2 + ((i * 1.7) % 4);
-        const s = (0.6 + 0.4 * Math.sin(time * 5 + i)) * harm;
+        const x = ((i * 3.9) % 25) - 12.5, y = -2.4 + ((i * 1.7) % 5);
+        const s = (0.65 + 0.35 * Math.sin(time * 5 + i)) * clamp(harm * 1.5, 0, 1);
         tears.setMatrixAt(i, mtx.makeScale(s, s, s).setPosition(B(x, y, MEM)));
       }
       tears.instanceMatrix.needsUpdate = true;
@@ -294,7 +294,10 @@ function bridge(m: Model): Sim {
     out.copy(from).lerp(B((s[0] - 0.5) * 9, -3 - s[1] * 3, JOINT + LEVER + 2.4), smooth(u));
   });
 
-  let swung = 0, lifted = 0, shift = 0;
+  // The filament keeps the ground each stroke gains, and wraps after one actin repeat (36 nm)
+  // so it never slides out of the view.
+  const REPEAT = 9;
+  let swung = 0, lifted = 0, shift = 0, travel = 0, strokes = 0, counted = false;
 
   const swing = (ps: Piece[], angle: number, drop: number) => {
     for (const p of ps) {
@@ -331,11 +334,14 @@ function bridge(m: Model): Sim {
         swing(p.motor, angle, drop);
         for (const q2 of p.motor) glow(q2, new THREE.Color(stuck ? DRUG : 0xff8a5c), at === 4 && !stuck ? 0.5 : 0.1);
       });
-      const want2 = at === 4 ? steps.span(0.2, 0.95) * STROKE : 0;
+      const slip = on ? 0.72 : 1;  // a head held back by the drug contributes nothing to the stroke
+      const want2 = at === 4 ? steps.span(0.2, 0.95) * STROKE * slip : 0;
       shift += (want2 - shift) * (1 - Math.exp(-dt * 6));
+      if (at === 4 && steps.k() > 0.98 && !counted) { counted = true; strokes++; }
+      if (at !== 4 && counted) { counted = false; travel = (travel + shift) % REPEAT; shift = 0; }
       for (const p of thin) {
         p.pivot.position.copy(home.get(p)!);
-        p.pivot.position.x += shift * (on ? 0.72 : 1);
+        p.pivot.position.x += travel + shift;
       }
       nucleotide.share = at === 1 ? 0.8 : 0;
       nucleotide.speed = 1.6;
@@ -350,7 +356,8 @@ function bridge(m: Model): Sim {
     readout() {
       const on = STATE.scenario.on.includes('myosin') && STATE.scenario.disease;
       const names = ['attached, no fuel', 'ATP bound, head free', 'ATP split, head cocked', 'bound, phosphate leaving', 'stroke'];
-      return `${names[steps.at]} · filament moved ${(shift * 4 * (on ? 0.72 : 1)).toFixed(1)} nm${on ? ' · one head held back by the drug' : ''}`;
+      const stroke = STROKE * 4 * (on ? 0.72 : 1);
+      return `${names[steps.at]} · ${stroke.toFixed(1)} nm per stroke · ${strokes} stroke${strokes === 1 ? '' : 's'}, ${(strokes * stroke).toFixed(0)} nm and one ATP each${on ? ' · one head held back by the drug' : ''}`;
     },
   };
 }

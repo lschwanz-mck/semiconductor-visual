@@ -7,11 +7,13 @@
 #card .tabs { margin-top: 18px; }
 
 /* Three views, so the ruler needs only the top of the screen. */
-#rail.ruler { top: 92px; bottom: auto; height: 132px; }
+#rail.ruler { top: 92px; bottom: auto; height: 156px; }
+#rail.ruler .name { white-space: nowrap; font-size: 15px; }
+#rail.ruler .size { font-size: 12.5px; }
 
 /* Scenario panel */
 #panel {
-  position: fixed; left: var(--gap); top: 246px; bottom: 20px; width: 332px; overflow-y: auto;
+  position: fixed; left: var(--gap); top: 268px; bottom: 20px; width: 332px; overflow-y: auto;
   background: var(--sheet); border-radius: 12px; padding: 12px 16px 14px; box-shadow: 0 10px 40px var(--shade); z-index: 4;
 }
 #panel .row { align-items: center; }
